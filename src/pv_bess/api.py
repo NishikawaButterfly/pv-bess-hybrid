@@ -6,6 +6,7 @@ import json
 import mimetypes
 import os
 import tempfile
+import threading
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pv_bess.dispatch import DispatchOptimizationError, _highs_backend_version, optimize_dispatch
 from pv_bess.finance import evaluate_financials, financial_precondition_errors
 from pv_bess.io import (
+    _MAX_INTERVALS,
     _MAX_SCENARIO_BYTES,
     _MAX_TIME_SERIES_BYTES,
     ScenarioFileError,
@@ -31,6 +33,20 @@ _READ_CHUNK_BYTES = 65_536
 # The files of a form are taken in before the endpoint runs, so the framework has to bound
 # the request itself. The last term leaves room for the lines around the two files.
 _MAX_REQUEST_BYTES = _MAX_SCENARIO_BYTES + _MAX_TIME_SERIES_BYTES + 10_000
+
+_RETRY_AFTER_SECONDS = 10
+
+
+def _limit_setting(name: str, default: int) -> int:
+    """Read a limit of the server from the environment."""
+
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return default
+    limit = int(text) if text.isdecimal() else 0
+    if limit < 1:
+        raise ValueError(f"{name} must be a whole number of at least 1; received {text!r}")
+    return limit
 
 
 def _resolve_web_directory() -> Path:
@@ -114,7 +130,9 @@ def _interval_payload(item: IntervalDispatch) -> dict[str, Any]:
     }
 
 
-def _run_uploaded_scenario(scenario_bytes: bytes, time_series_bytes: bytes) -> dict[str, Any]:
+def _run_uploaded_scenario(
+    scenario_bytes: bytes, time_series_bytes: bytes, max_intervals: int
+) -> dict[str, Any]:
     """Run the CLI's exact pipeline on the uploads and return its summary.
 
     The CLI splits its output between summary.json and dispatch.csv; the web page
@@ -122,6 +140,14 @@ def _run_uploaded_scenario(scenario_bytes: bytes, time_series_bytes: bytes) -> d
     """
 
     scenario, financial_assumptions = parse_scenario(scenario_bytes, time_series_bytes)
+    if len(scenario.intervals) > max_intervals:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                f"the time series has {len(scenario.intervals)} intervals and this server "
+                f"accepts {max_intervals}; the command line can run a longer one"
+            ),
+        )
     # The same 422 the financial layer would produce, before the solve.
     for message in financial_precondition_errors(scenario, financial_assumptions):
         raise ValueError(message)
@@ -136,6 +162,9 @@ def _run_uploaded_scenario(scenario_bytes: bytes, time_series_bytes: bytes) -> d
 
 def create_app() -> FastAPI:
     """Build the FastAPI application; every calculation stays in the kernel."""
+
+    max_intervals = _limit_setting("PV_BESS_MAX_INTERVALS", _MAX_INTERVALS)
+    free_runs = threading.BoundedSemaphore(_limit_setting("PV_BESS_MAX_CONCURRENT_RUNS", 1))
 
     application = FastAPI(title="pv-bess-hybrid API", version=_package_version())
 
@@ -154,16 +183,28 @@ def create_app() -> FastAPI:
 
     @application.post("/api/v1/dispatch", max_body_size=_MAX_REQUEST_BYTES)
     def run_dispatch(scenario: UploadFile, time_series: UploadFile) -> dict[str, Any]:
-        scenario_bytes = _read_bounded_upload(scenario, "scenario", _MAX_SCENARIO_BYTES)
-        time_series_bytes = _read_bounded_upload(time_series, "time_series", _MAX_TIME_SERIES_BYTES)
+        # Refused at once and not queued: requests that wait hold the threads of the server,
+        # and it could not answer the health check then.
+        if not free_runs.acquire(blocking=False):
+            raise HTTPException(
+                status_code=503,
+                detail="too many runs are in progress; try again in a moment",
+                headers={"Retry-After": str(_RETRY_AFTER_SECONDS)},
+            )
         try:
-            return _run_uploaded_scenario(scenario_bytes, time_series_bytes)
+            return _run_uploaded_scenario(
+                _read_bounded_upload(scenario, "scenario", _MAX_SCENARIO_BYTES),
+                _read_bounded_upload(time_series, "time_series", _MAX_TIME_SERIES_BYTES),
+                max_intervals,
+            )
         except ScenarioFileError as exc:
             raise HTTPException(
                 status_code=_scenario_error_status_code(exc), detail=str(exc)
             ) from exc
         except (DispatchOptimizationError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        finally:
+            free_runs.release()
 
     @application.exception_handler(Exception)
     async def unhandled_exception(request: Request, exc: Exception) -> JSONResponse:

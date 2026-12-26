@@ -189,6 +189,9 @@ function failureTitle(status) {
   if (status === 422) {
     return "The files are readable but a value is invalid";
   }
+  if (status === 503) {
+    return "The server is busy";
+  }
   if (status >= 500) {
     return "The dispatch API failed";
   }

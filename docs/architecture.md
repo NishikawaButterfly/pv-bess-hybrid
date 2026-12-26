@@ -35,7 +35,7 @@ flowchart LR
 
 ## API boundary
 
-`api.py` is an optional HTTP transport installed through the `api` extra and started with `pv-bess serve`. It reads the two uploads in memory with `parse_scenario`, which shares all its checks with the `load_scenario` of the CLI, and runs the exact `optimize_dispatch`, `evaluate_financials`, and `write_results` path the CLI runs, returning the resulting `summary.json` payload. Each file is bounded by the limit `io.py` enforces on disk, and the request as a whole while it arrives. Kernel errors map to 400 (defective file), 422 (well-formed file with impossible values), or 413 (oversized upload), and no calculation, validation rule, or state lives in the layer. FastAPI is imported nowhere outside `api.py`, so a kernel-only install remains web-free.
+`api.py` is an optional HTTP transport installed through the `api` extra and started with `pv-bess serve`. It reads the two uploads in memory with `parse_scenario`, which shares all its checks with the `load_scenario` of the CLI, and runs the exact `optimize_dispatch`, `evaluate_financials`, and `write_results` path the CLI runs, returning the resulting `summary.json` payload. Each file is bounded by the limit `io.py` enforces on disk, and the request as a whole while it arrives. Kernel errors map to 400 (defective file), 422 (well-formed file with impossible values), or 413 (oversized upload), and no calculation or validation rule lives in the layer. Its one piece of state is the number of runs in progress: the server takes one at a time by default and answers 503 to one more. FastAPI is imported nowhere outside `api.py`, so a kernel-only install remains web-free.
 
 ## Trust boundaries
 

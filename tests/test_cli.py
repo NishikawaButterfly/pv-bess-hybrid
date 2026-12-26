@@ -379,6 +379,16 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["host"], "127.0.0.1")
         self.assertEqual(run.call_args.kwargs["port"], 8123)
 
+    @unittest.skipUnless(_SERVE_STACK_AVAILABLE, "the optional API dependencies are not installed")
+    def test_serve_reports_a_setting_that_it_cannot_use(self) -> None:
+        with (
+            patch.dict("os.environ", {"PV_BESS_MAX_CONCURRENT_RUNS": "many"}),
+            patch("uvicorn.run") as run,
+            self.assertRaisesRegex(SystemExit, "error: PV_BESS_MAX_CONCURRENT_RUNS must be"),
+        ):
+            main(["serve"])
+        run.assert_not_called()
+
     def test_missing_subcommand_uses_argparse_failure(self) -> None:
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as raised:
             main([])

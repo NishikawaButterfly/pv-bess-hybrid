@@ -115,6 +115,8 @@ def _serve(host: str, port: int) -> int:
             "the API dependencies are not installed; install the 'api' extra "
             f"(pip install 'pv-bess-hybrid[api]'): {exc}"
         )
+    except ValueError as exc:
+        _fail(str(exc))
     uvicorn.run(application, host=host, port=port)
     return 0
 

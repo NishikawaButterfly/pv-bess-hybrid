@@ -133,6 +133,26 @@ class ExplorerTests(unittest.TestCase):
                 expect(page.locator("#empty-state")).to_be_visible()
                 expect(page.locator("#empty-state")).to_contain_text("The last run failed")
 
+    def test_a_busy_server_is_told_apart_from_a_broken_one(self) -> None:
+        def busy(route: Route) -> None:
+            route.fulfill(status=503, json={"detail": "too many runs are in progress"})
+
+        def broken(route: Route) -> None:
+            route.fulfill(status=500, json={"detail": "internal server error"})
+
+        for answer, message in (
+            (busy, "The server is busy. too many runs are in progress"),
+            (broken, "The dispatch API failed. internal server error"),
+        ):
+            with self.subTest(answer.__name__):
+                page = self.open_page()
+                page.route(DISPATCH, answer)
+
+                self.run_files(page, self.hourly)
+
+                expect(page.locator("#status-title")).to_have_text("Dispatch failed")
+                expect(page.locator("#status-detail")).to_have_text(message)
+
     def test_a_run_after_a_failed_one_shows_its_result(self) -> None:
         page = self.open_page()
         self.run_files(page, upload("broken.csv", b"time,power,price\n"))

@@ -1,6 +1,12 @@
 app = "pv-bess-hybrid"
 primary_region = "ams"
 
+# A leap year of hours. A linear solve of it takes about 200 MiB. An integer solve, which few
+# scenarios need, can take more than this machine has: the run is lost then, and the machine
+# starts again. docs/benchmarks.md has the figures.
+[env]
+  PV_BESS_MAX_INTERVALS = "8784"
+
 [http_service]
   internal_port = 8000
   force_https = true

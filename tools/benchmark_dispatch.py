@@ -3,6 +3,7 @@
     python tools/benchmark_dispatch.py
     python tools/benchmark_dispatch.py --hours 24 744 --time-limit 10
     python tools/benchmark_dispatch.py --hours 8760 --quarter-hours
+    python tools/benchmark_dispatch.py --hours 8760 --case "Paid to burn"
 
 Each horizon is the first N hours of the year that ``make_synthetic_year.py`` writes
 for seed 2026, with the plant of ``sample-data/monthly/scenario.json``. It runs in
@@ -14,13 +15,15 @@ three cases:
   first day of every ten. The battery is full before those six hours end, and then
   losing energy pays. The linear solve is not enough there, and the integer one decides.
 
-CPU time says more than wall-clock time on a computer that does other work too.
+CPU time says more than wall-clock time on a computer that does other work too. The peak
+memory is that of the whole process, so ask for one horizon and one case to measure it.
 """
 
 from __future__ import annotations
 
 import argparse
 import platform
+import sys
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -112,10 +115,22 @@ def measure(scenario: Scenario, time_limit_seconds: float) -> str:
     return f"{solves['linear']} + {solves['integer']} | {wall:.2f} s | {cpu:.2f} s | {phases}"
 
 
+def peak_memory_mib() -> float | None:
+    """The peak memory of this process, or None on Windows, where Python cannot tell."""
+
+    try:
+        import resource
+    except ImportError:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return float(peak) / (1_048_576 if sys.platform == "darwin" else 1_024)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--hours", type=int, nargs="+", default=HORIZONS, metavar="N")
     parser.add_argument("--quarter-hours", action="store_true", help="split each hour in four")
+    parser.add_argument("--case", choices=CASES, action="append", help="default: all three")
     parser.add_argument("--time-limit", type=float, default=60.0, help="seconds per phase")
     args = parser.parse_args(argv)
 
@@ -130,9 +145,12 @@ def main(argv: list[str] | None = None) -> int:
     print("| ---: | --- | ---: | ---: | ---: | --- | --- |", flush=True)
     for hours in args.hours:
         scenario = in_quarter_hours(horizon(hours)) if args.quarter_hours else horizon(hours)
-        for name, case in CASES.items():
-            row = measure(case(scenario), args.time_limit)
+        for name in args.case or CASES:
+            row = measure(CASES[name](scenario), args.time_limit)
             print(f"| {len(scenario.intervals):,} | {name} | {row} |", flush=True)
+    peak = peak_memory_mib()
+    if peak is not None:
+        print(f"\nPeak memory of this process: {peak:.0f} MiB")
     return 0
 
 
