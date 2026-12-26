@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 from dataclasses import dataclass
 from math import inf, isfinite
+from typing import Any
 
 import numpy as np
 import scipy
@@ -20,6 +21,7 @@ from pv_bess.models import (
     IntervalDispatch,
     Scenario,
     SolverPhaseMetadata,
+    SolverPhaseStatus,
 )
 from pv_bess.provenance import scenario_sha256
 
@@ -29,7 +31,7 @@ _ECONOMIC_VALIDATION_TOLERANCE_EUR = 1e-6
 
 
 class DispatchOptimizationError(RuntimeError):
-    """Raised when no optimal, validated dispatch can be produced."""
+    """Raised when no validated dispatch can be produced."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -345,13 +347,96 @@ def _validate_solution(scenario: Scenario, intervals: tuple[IntervalDispatch, ..
         raise DispatchOptimizationError("optimized dispatch fails global energy conservation")
 
 
+def _has_schedule(solution: Any) -> bool:
+    """Whether the solver ended with a schedule: a proven one, or the best before its limit.
+
+    SciPy reports 0 for a proof and 1 for a stop at a limit. Any other status is a
+    failure, and a vector that comes with a failure is not used.
+    """
+
+    return solution.x is not None and solution.status in (0, 1)
+
+
+def _finite_or_none(value: float | None) -> float | None:
+    """Return a gap that can be published: HiGHS states an unknown one as infinity."""
+
+    return None if value is None or not isfinite(value) else float(value)
+
+
+def _relative_gap(value: float, bound: float | None) -> float | None:
+    """Return the gap of a schedule against the solver's bound, as HiGHS defines it."""
+
+    if bound is None or not isfinite(bound):
+        return None
+    if value == bound:
+        return 0.0
+    return abs(value - bound) / abs(value) if value else None
+
+
+def _refined_schedule(
+    refinement: Any,
+    economic_values: NDArray[np.float64],
+    economic_value_eur: float,
+    *,
+    objective: NDArray[np.float64],
+    throughput: NDArray[np.float64],
+    relative_mip_gap: float,
+) -> tuple[NDArray[np.float64], SolverPhaseMetadata]:
+    """Choose between the refined schedule and the economic one, and say what was proved.
+
+    The economic schedule meets every constraint of the refinement, so it is always
+    a candidate, and a bound that the refinement reached holds for it as well.
+    """
+
+    values = economic_values
+    objective_value = float(throughput @ values)
+    status: SolverPhaseStatus = "no_solution"
+    message = str(refinement.message)
+    gap: float | None = None
+    if _has_schedule(refinement):
+        moved_eur = abs(float(objective @ refinement.x) - economic_value_eur)
+        if moved_eur > _ECONOMIC_VALIDATION_TOLERANCE_EUR:
+            message = (
+                f"the refined schedule moved the economic value by EUR {moved_eur:.3g}, more "
+                f"than the {_ECONOMIC_VALIDATION_TOLERANCE_EUR:g} allowed, and was not used; "
+                f"the solver reported: {message}"
+            )
+        elif refinement.status == 0:
+            values = refinement.x
+            objective_value = float(refinement.fun)
+            status = "optimal"
+            gap = _finite_or_none(getattr(refinement, "mip_gap", None))
+        else:
+            if float(throughput @ refinement.x) < objective_value:
+                values = refinement.x
+                objective_value = float(throughput @ values)
+            gap = _relative_gap(objective_value, getattr(refinement, "mip_dual_bound", None))
+            proved = gap is not None and gap <= relative_mip_gap
+            status = "optimal" if proved else "feasible"
+    return values, SolverPhaseMetadata(
+        status_code=int(refinement.status),
+        status=status,
+        message=message,
+        achieved_relative_mip_gap=gap,
+        objective_value=objective_value,
+        objective_unit="MWh-equivalent throughput refinement",
+    )
+
+
 def optimize_dispatch(
     scenario: Scenario,
     *,
     time_limit_seconds: float = 60.0,
     relative_mip_gap: float = 1e-8,
 ) -> DispatchResult:
-    """Optimize one scenario and reject any result that violates domain invariants."""
+    """Optimize one scenario and reject any result that violates domain invariants.
+
+    A phase that stops at its time limit does not discard what is already known.
+    The economic phase then returns its best schedule with the gap that is left.
+    The refinement returns the better of its own schedule and the economic one,
+    which meets every constraint of the refinement. The phases of the result, and
+    its warnings, say what was not proved.
+    """
 
     if not isfinite(time_limit_seconds) or time_limit_seconds <= 0:
         raise ValueError("time_limit_seconds must be finite and greater than zero")
@@ -371,7 +456,7 @@ def optimize_dispatch(
             "time_limit": time_limit_seconds,
         },
     )
-    if not primary_solution.success or primary_solution.x is None:
+    if not _has_schedule(primary_solution):
         raise DispatchOptimizationError(
             "dispatch optimization failed with status "
             f"{primary_solution.status}: {primary_solution.message}"
@@ -383,8 +468,9 @@ def optimize_dispatch(
         primary_value_eur,
         primary_value_eur,
     )
+    throughput = _refinement_objective(scenario, index)
     refinement_solution = milp(
-        c=_refinement_objective(scenario, index),
+        c=throughput,
         integrality=integrality,
         bounds=bounds,
         constraints=(constraints, economic_constraint),
@@ -395,16 +481,15 @@ def optimize_dispatch(
             "time_limit": time_limit_seconds,
         },
     )
-    if not refinement_solution.success or refinement_solution.x is None:
-        raise DispatchOptimizationError(
-            "dispatch refinement failed with status "
-            f"{refinement_solution.status}: {refinement_solution.message}"
-        )
-    refined_primary_value_eur = float(objective @ refinement_solution.x)
-    if abs(refined_primary_value_eur - primary_value_eur) > (_ECONOMIC_VALIDATION_TOLERANCE_EUR):
-        raise DispatchOptimizationError("dispatch refinement changed the economic optimum")
+    values, refinement_phase = _refined_schedule(
+        refinement_solution,
+        primary_solution.x,
+        primary_value_eur,
+        objective=objective,
+        throughput=throughput,
+        relative_mip_gap=relative_mip_gap,
+    )
 
-    values = refinement_solution.x
     hours = scenario.interval_hours
     battery = scenario.battery
     dispatch_rows: list[IntervalDispatch] = []
@@ -511,28 +596,13 @@ def optimize_dispatch(
         time_limit_seconds_per_phase=time_limit_seconds,
         economic_phase=SolverPhaseMetadata(
             status_code=int(primary_solution.status),
-            status="optimal",
+            status="optimal" if primary_solution.status == 0 else "feasible",
             message=str(primary_solution.message),
-            achieved_relative_mip_gap=(
-                float(primary_solution.mip_gap)
-                if getattr(primary_solution, "mip_gap", None) is not None
-                else None
-            ),
+            achieved_relative_mip_gap=_finite_or_none(getattr(primary_solution, "mip_gap", None)),
             objective_value=primary_value_eur,
             objective_unit="EUR minimized (negative operating value)",
         ),
-        refinement_phase=SolverPhaseMetadata(
-            status_code=int(refinement_solution.status),
-            status="optimal",
-            message=str(refinement_solution.message),
-            achieved_relative_mip_gap=(
-                float(refinement_solution.mip_gap)
-                if getattr(refinement_solution, "mip_gap", None) is not None
-                else None
-            ),
-            objective_value=float(refinement_solution.fun),
-            objective_unit="MWh-equivalent throughput refinement",
-        ),
+        refinement_phase=refinement_phase,
         intervals=intervals,
         summary=summary,
     )

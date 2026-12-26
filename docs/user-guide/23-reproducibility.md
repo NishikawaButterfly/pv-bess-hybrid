@@ -57,6 +57,11 @@ same schedule, but on a scenario where a loose gap stops the solver early, they 
 The guard is `achieved_relative_mip_gap`, recorded per phase: if it reads 0.0, the solve was
 proved optimal and the gap setting did not matter.
 
+A phase that stops at its time limit is the other exception. How far the solver gets in that
+time depends on the machine, so the same inputs can give another schedule elsewhere. Such a
+run is easy to recognise: one of its phases has a `status` other than `optimal`, and the
+result carries a warning.
+
 **`generated_at_utc` is not part of anything.** It records when a file was written and
 nothing else.
 
@@ -75,7 +80,7 @@ In descending order of likelihood:
 | Financial assumptions | unchanged | financials change |
 | Fade parameters | unchanged | financials change |
 | SciPy or HiGHS version | unchanged | may change among tied optima |
-| `--mip-gap`, `--time-limit` | unchanged | should not change; verify the achieved gap |
+| `--mip-gap`, `--time-limit` | unchanged | should not change; verify that both phases are `optimal`, and the achieved gap |
 | Platform, CPU, thread count | unchanged | may change among tied optima |
 
 The rows where the hash is unchanged but the result can move are the ones worth guarding

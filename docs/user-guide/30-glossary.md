@@ -115,6 +115,10 @@ not the solver.
 **MILP** — Mixed-integer linear program. The binaries enforce charge/discharge exclusivity
 and import/export exclusivity.
 
+**Phase status** — What a solver phase proved: `optimal`, `feasible` (it stopped early, with
+the gap that was left) or `no_solution` (only the refinement, which the economic schedule then
+stands in for).
+
 **Refinement phase** — The second solve. Constrained to the first phase's economic optimum,
 it minimises battery throughput. Makes results reproducible, and dominates runtime on long
 horizons.

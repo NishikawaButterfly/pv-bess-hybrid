@@ -76,7 +76,8 @@ column for column, minus the two per-row hashes.
 `financial_summary.warnings` carries the same warnings the CLI prints, because the API
 returns the summary the CLI writes rather than building its own. A mistyped
 `discount_rate_fraction` therefore reaches an API caller as a 200 response whose
-`warnings` array is non-empty, not as an error. Read it before you read `npv_eur`.
+`warnings` array is non-empty, not as an error, and so does a solver phase that ran out of
+time with a schedule to return. Read it before you read `npv_eur`.
 
 Verified against the sample: the API returns dispatch hash
 `76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491` and NPV

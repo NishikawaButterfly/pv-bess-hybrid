@@ -10,9 +10,8 @@ see when a run misbehaves.
 Its objective is reported as a minimised negative, so the sample's `-2664.625` means
 EUR 2,664.625 of operating value.
 
-**Refinement phase.** Constrained to the first phase's economic optimum within
-EUR 1e-7, it then minimises battery throughput. Its objective is in MWh-equivalent
-throughput: the sample's `18.375`.
+**Refinement phase.** Holds the operating value at the first phase's optimum and minimises
+battery throughput. Its objective is in MWh-equivalent throughput: the sample's `18.375`.
 
 The second phase exists because a MILP usually has many schedules achieving the same
 optimal value. Without it, the model could report a schedule that cycles the battery for no
@@ -20,9 +19,12 @@ gain, and two identical runs could report different schedules. It is what makes 
 [reproducible](23-reproducibility.md), and it is also the phase that dominates runtime on
 long horizons.
 
-**A result is published only if both phases succeed** and the post-solve invariants pass.
+**A result is published when the economic phase returns a schedule** and the post-solve
+invariants pass. The refinement can only improve on it. The economic schedule already meets
+every constraint of the second solve, so it stands in when that solve gives nothing better.
+The `status` of each phase says what was proved.
 
-## Reading a successful phase block
+## Reading a phase block
 
 ```json
 "economic": {
@@ -37,25 +39,62 @@ long horizons.
 
 | Field | What to check |
 | --- | --- |
-| `status` | Always `optimal` in a published result — a failure raises instead |
-| `status_code` | `0` on success |
-| `message` | The verbatim SciPy/HiGHS message |
-| `achieved_relative_mip_gap` | **The one to read.** `0.0` means proved optimal |
-| `objective_value` | Economic: negative operating value. Refinement: MWh throughput |
+| `status` | **Read this first.** What the phase proved: see the next table |
+| `status_code` | The solver's own code: `0` for a proof, `1` for a stop at the time limit |
+| `message` | The verbatim SciPy/HiGHS message; when a refined schedule was not used, the reason comes before it |
+| `achieved_relative_mip_gap` | How far from the optimum the schedule can still be. `0.0` means proved optimal, `null` that the solver gave no bound |
+| `objective_value` | Always that of the schedule in the result. Economic: negative operating value. Refinement: MWh throughput |
 
-`achieved_relative_mip_gap` is the field worth building a habit around. A `0.0` in both
-phases means the solver proved optimality and your `--mip-gap` setting was irrelevant. A
-non-zero value means the solver stopped at a proved bound rather than a proved optimum, and
-the reported schedule may not be the best one.
+| `status` | Meaning | What you have |
+| --- | --- | --- |
+| `optimal` | The solver proved the schedule within the requested gap | The best schedule, to within the achieved gap |
+| `feasible` | It stopped at its time limit with a schedule | Economic phase: the operating value could be higher by up to the gap. Refinement: the same value may be possible with less throughput, by up to the gap |
+| `no_solution` | Only the refinement: it gave no schedule that could be used | The economic schedule. Its value stands, and nothing is known about how much less throughput would do |
+
+Anything other than two `optimal` phases is also a warning: on the terminal, in
+`financial_summary.warnings`, in the workbook and on the web page.
+
+A gap of `0.0` in both phases means the solver proved optimality and your `--mip-gap`
+setting was irrelevant. A non-zero value means the solver stopped at a proved bound rather
+than a proved optimum, and the reported schedule may not be the best one.
 
 Small non-zero gaps are normal floating-point residue rather than a real optimality gap:
 one run reported `1.1887324003652197e-16` in its economic phase, another
 `1.804324164673518e-15` in refinement. Both are numerically zero. A gap of `1e-3` would be
 a different matter.
 
+## A phase that stops early
+
+The time limit applies **per phase**, so the worst case is twice what you set.
+
+On long horizons it is usually the *refinement* that runs out of time. The published
+[benchmarks](../benchmarks.md) show the economic phase scaling roughly linearly while
+refinement grows super-linearly beyond about 2,000 intervals: at 8,760 hours one measured
+run spent 13.72 s on economics and 176.69 s on refinement, and an identical repeat found no
+refinement solution at all within 1,200 s per phase. Such a run ends with exit code 0, both
+artifacts and a warning:
+
+```text
+warning: the refinement phase stopped at its time limit: the operating value is that of the
+economic phase, but battery throughput was not minimized, and another schedule of the same
+value may use the battery less.
+```
+
+The operating value is not affected. What depends on how much the battery works may be:
+equivalent full cycles, LCOS, and a projection with cycling fade. If you quote any of those,
+give the refinement more time.
+
+An *economic* phase that stops early is a weaker result, because the money itself is not
+settled. The warning says how much higher the operating value could be.
+
+A refined schedule is checked before it is used. If it moves the operating value by more
+than EUR 1e-6, which points to very large or very small coefficients, the economic schedule
+is kept and the `message` of the phase says by how much it moved.
+
 ## The failure statuses
 
-A failed solve raises and the run exits 1 with no artifacts written.
+Of the two phases, only the economic one can fail a run. A failed solve raises, and the run
+exits 1 with no artifacts written.
 
 ### Infeasible
 
@@ -70,36 +109,15 @@ scenario, not about the solver. [Chapter 25](25-infeasibilities.md) covers the c
 Note that proving infeasibility still costs a solve. On a large scenario this is not a
 cheap error.
 
-### Time limit reached
+### Time limit reached without a schedule
 
 ```text
 error: dispatch optimization failed with status 1: Time limit reached.
 (HiGHS Status 13: model_status is Time limit reached; primal_status is None)
 ```
 
-Reproduced by giving the 744-hour month a `--time-limit` of 0.01 seconds. The limit applies
-**per phase**, so the worst case is twice what you set.
-
-This is the failure you will meet on long horizons, and it usually strikes the *refinement*
-phase rather than the economic one. The published [benchmarks](../benchmarks.md) show the
-economic phase scaling roughly linearly while refinement grows super-linearly beyond about
-2,000 intervals: at 8,760 hours one measured run spent 13.72 s on economics and 176.69 s on
-refinement, and an identical repeat found no refinement solution at all within 1,200 s per
-phase.
-
-A run whose economic phase succeeded and whose refinement phase timed out is the
-characteristic long-horizon failure. You have no partial result: nothing is published.
-
-### Refinement changed the economic optimum
-
-```text
-error: dispatch refinement changed the economic optimum
-```
-
-An internal consistency check. The refinement phase is constrained to hold the first
-phase's objective within EUR 1e-7, and this fires if the achieved value drifts outside
-that. It indicates a numerical problem — very large or very small coefficients — rather than
-a modelling one. Rescaling extreme inputs is the remedy.
+Reproduced by giving the 744-hour month a `--time-limit` of 0.01 seconds. The economic phase
+had not found any schedule by then, so there is nothing to publish.
 
 ### Post-solve invariant failures
 
@@ -166,8 +184,7 @@ Measured on the guide's reference machine, wall clock including interpreter star
 The published per-phase benchmarks give the shape beyond that: 2.75 s at a quarter, 22.5 s
 at half a year, and an unreliable 191 s at a full year.
 
-**Practical advice for long horizons:** start with the default 60 s and watch which phase
-fails. If refinement is the problem, the options are to shorten the horizon, or to accept
-that a year-long single solve is not supported on modest hardware. Raising `--time-limit`
-helps only when the solve was going to finish anyway; the published evidence is that at
-8,760 intervals it often is not.
+**Practical advice for long horizons:** start with the default 60 s and read the status of
+both phases. If only the refinement stopped early, the operating value already stands. Raising
+`--time-limit` helps only when the solve was going to finish anyway; the published evidence is
+that at 8,760 intervals the refinement often is not.

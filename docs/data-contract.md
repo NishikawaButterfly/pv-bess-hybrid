@@ -52,9 +52,9 @@ If only round-trip efficiency is known, it must not be copied into both directio
 
 ## Warnings
 
-Some inputs are inside their validated domain yet are almost certainly mistyped. Rejecting them would be wrong, because the same values are occasionally intended; staying silent is what produced a confident wrong answer. Such inputs are reported as warnings.
+Some inputs are inside their validated domain yet are almost certainly mistyped. Rejecting them would be wrong, because the same values are occasionally intended; staying silent is what produced a confident wrong answer. Such inputs are reported as warnings. So is a solver phase that stopped before it had proved its part of the result.
 
-Warnings are generated once, in the financial kernel, and carried on the result. Every surface reads the same list, so the text cannot diverge between them:
+Warnings are generated once, by the calculation that they are about, and carried on the financial result. Every surface reads the same list, so the text cannot diverge between them:
 
 | Surface | Where the warnings appear |
 | --- | --- |
@@ -63,6 +63,7 @@ Warnings are generated once, in the financial kernel, and carried on the result.
 | HTTP API | `financial_summary.warnings` of the `/api/v1/dispatch` response |
 | `pv-bess sensitivity` | `warning:` lines on stdout (the base case's, plus variant-labelled lines for warnings a scanned value introduced), `warnings` beside the table in `sensitivity.json`, and `warnings` on every row of both table files |
 | `export-xlsx` | A `Warnings` section on the Summary sheet, present only when non-empty |
+| Web page | A `Warnings` panel above the metric cards, present only when non-empty |
 
 A warning never changes a calculated value, never changes either provenance hash, and never fails a run. The current list is:
 
@@ -70,6 +71,8 @@ A warning never changes a calculated value, never changes either provenance hash
 | --- | --- |
 | `discount_rate_fraction` above `1.0` | The rate was read as a percentage per year; a percentage was probably typed as a fraction |
 | `annual_opex_escalation_fraction` above `0.25` | The escalation was read as a percentage per year; a percentage was probably typed as a fraction |
+| The economic phase stopped at its time limit | The schedule is the best one that was found; the text says how much higher the operating value could be |
+| The refinement phase stopped early or failed | The operating value is that of the economic phase, but battery throughput was not minimized |
 
 ## Limits
 

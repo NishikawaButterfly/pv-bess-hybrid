@@ -88,7 +88,8 @@ is the base case's judgment. Each row also carries its own `warnings`, produced 
 same kernel channel for the assumptions that row was evaluated under — which means a
 mistyped input in the scenario itself appears beside the table *and* on every row, because
 every row inherits the base assumptions, while a warning only a scanned value trips
-appears on that row alone. On stdout the CLI prints the base case's warnings once,
+appears on that row alone. A row whose own solve
+[stopped early](24-solver-status.md) says so in the same way. On stdout the CLI prints the base case's warnings once,
 unlabelled, and labels only what a scanned value introduced — so scanning
 `discount_rate_fraction` across `2` prints:
 

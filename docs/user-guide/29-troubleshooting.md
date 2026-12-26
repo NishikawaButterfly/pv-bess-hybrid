@@ -60,10 +60,11 @@ noted.
 | Message | Status | Cause | Fix |
 | --- | --- | --- | --- |
 | `dispatch optimization failed with status 2: The problem is infeasible. (HiGHS Status 8: ...)` | 422 | For a validate-accepted scenario this indicates the solver failing numerically on extreme magnitudes, not a real infeasibility | See [chapter 25](25-infeasibilities.md); rescale extreme inputs |
-| `dispatch optimization failed with status 1: Time limit reached. (HiGHS Status 13: ...)` | 422 | Solver ran out of time in one phase | Shorten the horizon; raise `--time-limit`; loosen `--mip-gap` |
+| `dispatch optimization failed with status 1: Time limit reached. (HiGHS Status 13: ...)` | 422 | The economic phase ran out of time before it found any schedule | Shorten the horizon; raise `--time-limit`; loosen `--mip-gap` |
 | `financial evaluation requires terminal SOC to equal initial SOC; inventory valuation is not implemented` | 422 | Terminal differs from initial — refused before any solve, and by `validate` | Set them equal, or omit `terminal_soc_fraction` |
 | `the fade parameters drive the year-N capacity fraction to X, below the validated minimum_capacity_fraction of Y; reduce the fade parameters or shorten project_life_years` | 422 | Fade crosses the floor — pre-solve whenever calendar fade alone breaches it, post-solve when the breach needs the cycling contribution | Do exactly what the message says |
-| `dispatch refinement changed the economic optimum` | 422 | Numerical conditioning | Rescale extreme inputs |
+| `warning: the economic phase stopped at its time limit before it proved this schedule the best: ...` | 200 | A schedule was found, but not a proof | Raise `--time-limit`, or quote the gap with the figures |
+| `warning: the refinement phase ...` | 200 | The second solve ran out of time, or gave no usable schedule | The operating value stands; see [chapter 24](24-solver-status.md#a-phase-that-stops-early) before quoting cycles or LCOS |
 | `refusing to overwrite summary.json, dispatch.csv; pass --force to replace them` | — | Output directory already used | Use a new directory, or `--force` |
 | `refusing to overwrite report.xlsx; pass --force to replace it` | — | Workbook exists | As above |
 | `time_limit_seconds must be finite and greater than zero` | — | Bad `--time-limit` | Positive number |

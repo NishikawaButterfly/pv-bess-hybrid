@@ -44,7 +44,7 @@ pv-bess validate --scenario sample-data/scenario.json
   "interval_count": 24,
   "interval_hours": 1.0,
   "not_provable_without_solving": [
-    "solver resource limits: the optimizer may stop at its per-phase time limit without producing a dispatch",
+    "solver resource limits: the optimizer may stop at its per-phase time limit without producing a dispatch, or with one that it has not proved optimal",
     "solver numerical failure: the optimizer may fail numerically or miss its tolerances",
     "returned-solution validation: every dispatch is re-checked against the model's invariants after the solve and refused if it violates them"
   ],
@@ -122,8 +122,8 @@ error: relative_mip_gap must be in [0, 1)
 ```
 
 `--time-limit` applies to each of the two phases separately. The throughput-refinement
-phase is the one that dominates on long horizons, so a scenario that survives its economic
-phase can still fail on refinement — see [solver status](24-solver-status.md).
+phase is the one that dominates on long horizons. A run whose refinement runs out of time
+keeps the economic optimum and prints a warning — see [solver status](24-solver-status.md).
 
 Loosening `--mip-gap` is the usual first move on a slow scenario, but note that it does not
 change the run's identity: raising it to 0.1 on the sample produced a **byte-identical**
@@ -167,8 +167,8 @@ every row's schedule under `schedules/`. Covered in [chapter 21](21-sensitivity.
 ## Exit behaviour
 
 Success is exit code 0. Every error path is exit code 1 with a single line on stderr
-prefixed `error: `. There are no warning-level messages and no partial successes: a run
-either produces both artifacts or produces neither.
+prefixed `error: `. Warnings go to stdout and leave the exit code at 0. There are no partial
+successes: a run either produces both artifacts or produces neither.
 
 ```bash
 pv-bess run --scenario broken/scenario.json --output results/x

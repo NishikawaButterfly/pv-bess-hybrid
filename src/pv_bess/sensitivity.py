@@ -122,8 +122,8 @@ class SensitivityRun:
     value for physical variants, the scanned value on the ``capex_eur`` axis,
     and the derived ``base + delta_kwh * capex_eur_per_kwh`` for capacity
     variants. ``warnings`` are the kernel's judgment of the assumptions this
-    row used, so a scanned value that crosses a threshold is flagged on the
-    row that crossed it.
+    row used and what its own solve did not prove, so a scanned value that
+    crosses a threshold is flagged on the row that crossed it.
     """
 
     label: str
@@ -149,7 +149,8 @@ class RetainedSchedule:
     Keyed by the analysis hash, which covers the scenario and the financial
     assumptions. Under one solver configuration (every run of a sensitivity
     uses the same time limit and MIP gap) those decide every byte of the
-    dispatch.csv ``pv-bess run`` writes for them. A financial-only variant
+    dispatch.csv ``pv-bess run`` writes for them, as long as no solver phase
+    stops at its time limit. A financial-only variant
     shares the base dispatch but not its analysis hash, so it keeps a schedule
     of its own.
     """

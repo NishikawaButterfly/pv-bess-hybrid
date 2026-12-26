@@ -23,6 +23,12 @@ const DASH_PATTERNS = Object.freeze({
   dashdot: "12 5 2 5",
 });
 
+const PHASE_STATUS_TEXT = Object.freeze({
+  optimal: "proved optimal",
+  feasible: "stopped before the proof",
+  no_solution: "gave no schedule",
+});
+
 const state = { busy: false };
 
 const elements = {
@@ -38,6 +44,8 @@ const elements = {
   results: document.querySelector("#results"),
   resultsTitle: document.querySelector("#results-title"),
   resultSummary: document.querySelector("#result-summary"),
+  warningsPanel: document.querySelector("#warnings-panel"),
+  warningsList: document.querySelector("#warnings-list"),
   metricNpv: document.querySelector("#metric-npv"),
   metricIrr: document.querySelector("#metric-irr"),
   metricSimplePayback: document.querySelector("#metric-simple-payback"),
@@ -294,31 +302,53 @@ function renderMetrics(payload) {
     endOfLife === null ? "—" : formatPercentFromFraction(endOfLife);
 }
 
+function textItems(value) {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === "string" && item.trim() !== "")
+    : [];
+}
+
+function renderList(list, texts) {
+  list.replaceChildren();
+  for (const text of texts) {
+    const item = document.createElement("li");
+    item.textContent = text;
+    list.append(item);
+  }
+}
+
+function resultWarnings(payload) {
+  return textItems(isRecord(payload.financial_summary) ? payload.financial_summary.warnings : null);
+}
+
+function renderWarnings(payload) {
+  const warnings = resultWarnings(payload);
+  renderList(elements.warningsList, warnings);
+  elements.warningsPanel.hidden = warnings.length === 0;
+}
+
 function renderLimitations(payload) {
   const fallback = [
     "Results are scenario calculations, not a forecast or engineering certification.",
   ];
-  const limitations = Array.isArray(payload.limitations)
-    ? payload.limitations.filter((item) => typeof item === "string" && item.trim() !== "")
-    : [];
-  elements.limitationsList.replaceChildren();
-  for (const text of limitations.length > 0 ? limitations : fallback) {
-    const item = document.createElement("li");
-    item.textContent = text;
-    elements.limitationsList.append(item);
-  }
+  const limitations = textItems(payload.limitations);
+  renderList(elements.limitationsList, limitations.length > 0 ? limitations : fallback);
+}
+
+function phaseStatus(phase) {
+  const status = isRecord(phase) ? phase.status : null;
+  return Object.hasOwn(PHASE_STATUS_TEXT, status) ? PHASE_STATUS_TEXT[status] : "unknown";
 }
 
 function renderResultSummary(payload, intervals) {
   const name = typeof payload.scenario_name === "string" ? payload.scenario_name : "Scenario";
   const solver = isRecord(payload.solver) ? payload.solver : {};
   const phases = isRecord(solver.phases) ? solver.phases : {};
-  const economic = isRecord(phases.economic) ? phases.economic : {};
-  const status = typeof economic.status === "string" ? economic.status : "unknown";
   const intervalHours = intervals[0].interval_hours;
   elements.resultSummary.textContent =
     `${name} · ${intervals.length} intervals of ${formatDecimal(intervalHours, 2)} h · ` +
-    `solver status: ${status}`;
+    `economic phase: ${phaseStatus(phases.economic)} · ` +
+    `refinement phase: ${phaseStatus(phases.refinement)}`;
 }
 
 function svgElement(name, attributes = {}) {
@@ -795,6 +825,7 @@ function renderCharts(intervals) {
 function renderResult(payload) {
   const intervals = normalizeIntervals(payload);
   renderResultSummary(payload, intervals);
+  renderWarnings(payload);
   renderMetrics(payload);
   renderCharts(intervals);
   renderLimitations(payload);
@@ -818,11 +849,21 @@ async function runDispatch(event) {
   try {
     const payload = await postDispatch(files);
     renderResult(payload);
-    setStatus(
-      "success",
-      "Dispatch complete",
-      `${typeof payload.scenario_name === "string" ? payload.scenario_name : "The scenario"} was solved; the charts below show this scenario only.`,
-    );
+    const name =
+      typeof payload.scenario_name === "string" ? payload.scenario_name : "The scenario";
+    if (resultWarnings(payload).length > 0) {
+      setStatus(
+        "warning",
+        "Dispatch complete, with warnings",
+        `${name} was solved; read the warnings before using the metrics below.`,
+      );
+    } else {
+      setStatus(
+        "success",
+        "Dispatch complete",
+        `${name} was solved; the charts below show this scenario only.`,
+      );
+    }
   } catch (error) {
     setStatus(
       "error",

@@ -22,7 +22,8 @@ belong together and both carry both provenance hashes.
 | `limitations` | Three sentences that should travel with any quoted figure |
 
 `financial_summary.warnings` is always present and usually empty. When it is not, it names
-an assumption that validated but is probably mistyped, and the Excel export renders it as a
+an assumption that validated but is probably mistyped, or a solver phase that
+[stopped before its proof](24-solver-status.md), and the Excel export renders it as a
 `Warnings` section on the Summary sheet. Treat a non-empty array as something to resolve
 before the figures leave your desk.
 

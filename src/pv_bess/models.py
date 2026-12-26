@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import pairwise
 from math import isfinite
+from typing import Literal
 
 SCHEMA_VERSION = "1.0"
 MODEL_VERSION = "dispatch-milp-1.0"
@@ -323,10 +324,25 @@ class DispatchSummary:
     ending_soc_kwh: float
 
 
+SolverPhaseStatus = Literal["optimal", "feasible", "no_solution"]
+
+
 @dataclass(frozen=True, slots=True)
 class SolverPhaseMetadata:
+    """What one solver phase proved about the schedule in the result.
+
+    ``optimal``: the solver proved the schedule within the requested gap.
+    ``feasible``: the solver stopped before that; the gap says how far from the
+    optimum the schedule can be, and is ``None`` when the solver gave no bound.
+    ``no_solution``: the phase gave no schedule that could be used. Only the
+    refinement can end so, because the economic schedule stands in for it.
+    ``status_code`` and ``message`` are the solver's own; when a refined schedule
+    was not used, the reason comes before the message. ``objective_value`` is
+    always that of the schedule in the result.
+    """
+
     status_code: int
-    status: str
+    status: SolverPhaseStatus
     message: str
     achieved_relative_mip_gap: float | None
     objective_value: float
@@ -349,6 +365,41 @@ class DispatchResult:
     refinement_phase: SolverPhaseMetadata
     intervals: tuple[IntervalDispatch, ...]
     summary: DispatchSummary
+
+    @property
+    def warnings(self) -> tuple[str, ...]:
+        """Say in plain language what the solver did not prove; empty when it proved it all."""
+
+        warnings: list[str] = []
+        economic, refinement = self.economic_phase, self.refinement_phase
+        if economic.status != "optimal":
+            gap = economic.achieved_relative_mip_gap
+            how_much = (
+                "the solver gave no bound on how much higher the operating value could be"
+                if gap is None
+                else f"the operating value could be up to {gap * 100:.3g}% higher"
+            )
+            warnings.append(
+                "the economic phase stopped at its time limit before it proved this "
+                f"schedule the best: {how_much}. A longer time limit may close the gap."
+            )
+        if refinement.status != "optimal":
+            gap = refinement.achieved_relative_mip_gap
+            ending = (
+                "stopped at its time limit"
+                if refinement.status_code == 1
+                else f"gave no schedule that could be used ({refinement.message})"
+            )
+            how_much = (
+                "another schedule of the same value may use the battery less"
+                if gap is None
+                else f"the same value may be possible with up to {gap * 100:.3g}% less"
+            )
+            warnings.append(
+                f"the refinement phase {ending}: the operating value is that of the "
+                f"economic phase, but battery throughput was not minimized, and {how_much}."
+            )
+        return tuple(warnings)
 
 
 @dataclass(frozen=True, slots=True)
