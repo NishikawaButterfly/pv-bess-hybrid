@@ -1,6 +1,6 @@
 # ADR 0001: Rebuild the validated kernel before the product shell
 
-- Status: accepted
+- Status: accepted; [ADR 0002](0002-thin-http-layer.md) supersedes the deferral of FastAPI and Docker
 - Date: 2026-08-01
 
 ## Context

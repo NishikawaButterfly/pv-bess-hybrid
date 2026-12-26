@@ -8,24 +8,30 @@
 - [x] terminal SOC, PV-only baseline, solver evidence, and immutable result artifacts;
 - [x] analytical, failure-path, end-to-end, and seeded invariant tests;
 - [ ] independent review of equations and financial conventions;
-- [ ] CI green on Python 3.12 and 3.13 with at least 90% branch coverage in the scientific and financial kernel;
+- [x] CI green on Python 3.12 and 3.13, where it fails below 90% coverage with branches;
 - [x] benchmark a complete 8,760-interval scenario and publish the hardware, runtime, solver gap, and input hash (see `docs/benchmarks.md`);
-- [ ] tag the first alpha release with SBOM, checksums, and release notes.
+- [ ] a release with SBOM and checksums (v0.1.0 has release notes alone).
 
-## Next — scenario analysis
+## Scenario analysis
 
-- full-year licensed or synthetic fixtures with DST and missing-data policies;
-- sensitivity tables for price spread, CAPEX, efficiency, degradation cost, and discount rate;
-- deterministic stress cases and seeded Monte Carlo assumptions;
-- replacement schedules and explicitly versioned degradation models;
-- workbook and PDF evidence generated only from result objects.
+- [x] sensitivity tables for the price level, the size and power of the battery, efficiency, degradation cost, CAPEX, and discount rate;
+- [x] an Excel workbook generated only from published results;
+- [ ] a new solve for each project year as the battery fades;
+- [ ] full-year fixtures with DST and missing-data policies;
+- [ ] deterministic stress cases and seeded Monte Carlo assumptions;
+- [ ] replacement schedules and explicitly versioned degradation models;
+- [ ] PDF evidence generated only from result objects.
 
-## Later — product shell
+## Product shell
 
-- versioned `/api/v1` contract and RFC 9457 errors;
-- bounded asynchronous jobs only after measured workloads justify them;
-- responsive, keyboard-accessible review interface;
-- PostgreSQL persistence, migrations, container hardening, health checks, and deployment runbooks.
+[ADR 0002](docs/decisions/0002-thin-http-layer.md) says why the first part of it shipped before the gate above was closed.
+
+- [x] an API at `/api/v1/dispatch`, and a page that shows one run;
+- [x] a health check, a container that does not run as root, and a public demonstration;
+- [ ] download of a result and comparison of runs in the page;
+- [ ] a written contract for `/api/v1`, and RFC 9457 errors;
+- [ ] asynchronous jobs, if measured workloads justify them;
+- [ ] accounts, storage, and deployment runbooks, before a server takes the data of real projects.
 
 ## Deferred specialist modules
 

@@ -336,6 +336,13 @@ input[type="file"]::file-selector-button {
   cursor: pointer;
 }
 
+.data-notice {
+  max-width: 780px;
+  margin: 7px 0 0;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+}
+
 .field-help {
   margin: 7px 0 0;
   color: var(--ink-muted);
