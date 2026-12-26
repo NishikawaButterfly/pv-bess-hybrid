@@ -125,7 +125,7 @@ curl -F scenario=@sample-data/scenario.json \
   http://127.0.0.1:8000/api/v1/dispatch
 ```
 
-The server also bundles a small results page at its root: open `http://127.0.0.1:8000/`, upload the two files, and it renders the financial summary next to hand-drawn SVG charts of PV production, prices, battery flows, state of charge, grid exchange, and curtailment. The page is plain HTML, CSS, and JavaScript from the `web/` directory with no frontend dependencies, and it reads the per-interval series that the API returns under `dispatch_intervals`.
+The server also bundles a small results page at its root: open `http://127.0.0.1:8000/`, upload the two files, and it renders the financial summary next to hand-drawn SVG charts of PV production, prices, battery flows, state of charge, grid exchange, and curtailment. The page is plain HTML, CSS, and JavaScript from `src/pv_bess/web/` with no frontend dependencies, and it reads the per-interval series that the API returns under `dispatch_intervals`.
 
 ## Tests
 
@@ -147,9 +147,9 @@ CI additionally runs formatting, lint, strict typing, branch coverage, a package
 ```text
 sample-data/        fictional input fixtures (daily and monthly)
 src/pv_bess/        models, dispatch MILP, finance, I/O, CLI, provenance, optional API
+src/pv_bess/web/    static results page served by the optional API
 tests/              unit tests
 tools/              deterministic fixture generator
-web/                static results page served by the optional API
 docs/               data contract, methodology, sensitivity, limitations, benchmarks, threat model
 legacy/             migration note about the retired prototype
 ```
