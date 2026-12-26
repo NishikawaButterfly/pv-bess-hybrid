@@ -120,9 +120,8 @@ A 100,002-row CSV is refused by the reader before any solve is attempted:
 error: CSV exceeds the 100000-row limit
 ```
 
-Remember that the row limit is far above the practical solve limit. Accepting a file is not
-a promise of solving it — see [benchmarks](../benchmarks.md) and
-[solver status](24-solver-status.md).
+Accepting a file is not a promise of solving it inside the time limit — see
+[benchmarks](../benchmarks.md) and [solver status](24-solver-status.md).
 
 ## Validating before you solve
 

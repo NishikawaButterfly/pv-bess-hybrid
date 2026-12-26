@@ -123,18 +123,15 @@ Two rows is the minimum, because the interval duration is inferred from a pair:
 error: at least two intervals are required to infer interval duration
 ```
 
-The hard ceiling is 100,000 rows, but the practical ceiling is much lower and is set by
-the solver, not the reader. The published [benchmarks](../benchmarks.md) show a 744-hour
-month solving in about a second while a full 8,760-hour year is unreliable — one measured
-run finished in 191 seconds and an identical repeat found no refinement solution within a
-1,200-second limit. Plan on roughly a quarter (about 2,000 intervals) as the dependable
-single-solve horizon on modest hardware.
+The hard ceiling is 100,000 rows. A full year fits: 8,760 hours take about ten seconds on a
+laptop, and the 35,040 quarter hours of a year about 50 ([benchmarks](../benchmarks.md)).
 
-This forces a choice for annual studies: model a representative period and annualise it, or
-split the year and lose the state-of-charge continuity between windows. The model offers no
-rolling-horizon mode, so the first option is the supported one. Choose the representative
-period deliberately — the repository's monthly fixture uses March precisely because it sits
-near the annual average of its synthetic seasonal curve rather than at a solstice.
+So for an annual study, model the year if you have the data. Every season is in it, and the
+state of charge carries over from each month to the next. If you only have a shorter
+period, it stands for the whole year through the annualization factor of
+[chapter 5](05-scenario-configuration.md). Choose it deliberately: the repository's monthly
+fixture uses March because it sits near the annual average of its synthetic seasonal curve
+rather than at a solstice.
 
 ## A sanity checklist before you import
 

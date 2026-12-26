@@ -115,9 +115,8 @@ schedule, multiplied by that year's capacity fraction. A genuinely faded battery
 *reshape* its schedule — shifting when it charges, giving up its least valuable cycles
 first, working around a smaller usable window — rather than shrinking every flow uniformly.
 
-The repository is explicit about this in [limitations](../limitations.md), and about why:
-re-solving each project year is deferred because even one full-year solve is already slow
-and unreliable on modest hardware. With a 15-year life that would be fifteen solves.
+The repository is explicit about this in [limitations](../limitations.md). Re-solving each
+project year at its reduced capacity is future work.
 
 A second simplification compounds it: **cycling fade accrues at the year-one cycle count in
 every year.** A faded battery in year 12 delivers less energy per cycle, so charging it the

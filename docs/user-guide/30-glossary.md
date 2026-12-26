@@ -112,16 +112,20 @@ result.
 **Infeasible** — No schedule satisfies every constraint. A statement about your scenario,
 not the solver.
 
+**Linear relaxation** — The problem without the rule that the battery and the grid go one way
+at a time. No schedule can be better than its solution. If that solution keeps the rule
+anyway, it is the best schedule.
+
 **MILP** — Mixed-integer linear program. The binaries enforce charge/discharge exclusivity
-and import/export exclusivity.
+and import/export exclusivity. They are only needed where the linear relaxation goes both
+ways.
 
 **Phase status** — What a solver phase proved: `optimal`, `feasible` (it stopped early, with
 the gap that was left) or `no_solution` (only the refinement, which the economic schedule then
 stands in for).
 
 **Refinement phase** — The second solve. Constrained to the first phase's economic optimum,
-it minimises battery throughput. Makes results reproducible, and dominates runtime on long
-horizons.
+it minimises battery throughput. Makes results reproducible.
 
 **Relative MIP gap** — The requested stopping criterion, `--mip-gap`. Not part of the input
 hashes.

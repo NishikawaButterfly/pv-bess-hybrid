@@ -72,9 +72,9 @@ shows how:
 | 01:00 | 0 | 42 | 0 | 0 | 760 | 0 | 4,000.0 |
 | 08:00 | 1,800 | -20 | 0 | 0 | 0 | 1,800 | 4,000.0 |
 | 09:00 | 3,200 | -35 | 0 | 0 | 0 | 3,200 | 4,000.0 |
-| 10:00 | 4,500 | -40 | 0 | **4,500** | 0 | 0 | 8,320.0 |
-| 11:00 | 5,200 | -45 | 0 | 0 | 0 | 5,200 | 8,320.0 |
-| 12:00 | 5,800 | -50 | 0 | 1,125 | 0 | 4,675 | 9,400.0 |
+| 10:00 | 4,500 | -40 | 0 | 0 | 0 | 4,500 | 4,000.0 |
+| 11:00 | 5,200 | -45 | 0 | **625** | 0 | 4,575 | 4,600.0 |
+| 12:00 | 5,800 | -50 | 0 | 5,000 | 0 | 800 | 9,400.0 |
 | 13:00 | 5,600 | -30 | 0 | 5,000 | 0 | 600 | 14,200.0 |
 | 14:00 | 5,000 | -10 | 0 | 5,000 | 0 | 0 | 19,000.0 |
 | 19:00 | 0 | 140 | 0 | 0 | 5,000 | 0 | 13,791.7 |
@@ -87,14 +87,14 @@ day at EUR 45/MWh, taking SOC from 10,000 down to 4,000 — the floor. Not becau
 a good price, but because the battery must be empty by mid-morning to catch free energy.
 A schedule that appears to sell into a mediocre price is often making room.
 
-**It charges while the price is negative.** Everything from 4,500 kW at 10:00 to full power
-at 13:00 and 14:00. The energy is not merely free, it is energy the alternative would have
+**It charges while the price is negative.** From 625 kW at 11:00 to full power from 12:00 to
+14:00. The energy is not merely free, it is energy the alternative would have
 thrown away, and charging costs nothing at all in opportunity terms.
 
 **It still curtails 15.48 MWh.** From 08:00 to 14:00 the plant makes 31.10 MWh and none of
 it is worth exporting. The battery has room for 15.63 MWh of that, so the rest is lost.
 Which hours fill the battery makes no difference to the value, because the energy of each
-is worth nothing: this run leaves out all of 08:00, 09:00 and 11:00 and most of 12:00.
+is worth nothing: this run leaves out all of 08:00, 09:00 and 10:00 and most of 11:00.
 
 The 50.2% reduction is real, but notice what it is: the battery is capturing energy the
 market was paying to reject. Whether that has commercial value depends entirely on whether

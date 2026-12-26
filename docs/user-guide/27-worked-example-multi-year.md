@@ -38,7 +38,7 @@ generator's seasonal PV curve rather than at a solstice.
 | Equivalent full cycles | 23.15 |
 
 Both solver phases optimal; the economic phase proved a gap of 0.0 and refinement
-1.8e-15, which is numerically zero.
+1.1e-13, which is numerically zero.
 
 Two features distinguish this from the summer day.
 
@@ -150,23 +150,21 @@ faded battery moves less energy per cycle, so charging it 272 times in year 12 c
 wear than the model assumes. The repository's own methodology notes that this slightly
 overstates fade late in the project life.
 
-Both are first-order simplifications the software documents, and the reason is published:
-re-solving each project year is deferred because even one full-year solve is already slow
-and unreliable on modest hardware, and a 15-year life would need fifteen of them.
+Both are first-order simplifications the software documents. Re-solving each project year at
+its reduced capacity is future work.
 
 Quote a multi-year result with that sentence attached: *"Capacity fade is applied by
 scaling one representative dispatch, not by re-optimising each project year."*
 
 ## Why a month and not a year
 
-The repository benchmarks a full 8,760-hour year and deliberately does not ship it as a
-fixture. On the reference hardware one run finished in 191 seconds and an identical repeat
-found no feasible refinement solution within a 1,200-second per-phase limit. The month
-solves in about a second.
+The month keeps the example small: 744 rows that can still be read, solved in about a second.
+It is not a limit of the solver, which takes about ten seconds for a full 8,760-hour year
+([benchmarks](../benchmarks.md)).
 
-So the practical modelling choice for an annual study is a representative period plus an
-explicit annualization factor — which is what this example does — while accepting that the
-factor carries the seasonal assumption. A March month annualised by 11.774 ignores every
+For an annual study, model the year if you have the data, with an `annualization_factor` of 1.
+A representative period plus an explicit factor, which is what this example does, puts the
+seasonal assumption in the factor. A March month annualised by 11.774 ignores every
 seasonal effect outside March: no summer clipping, no winter price shape, and no seasonal
 correlation between PV and price.
 

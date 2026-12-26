@@ -17,7 +17,7 @@ noted.
 | `timestamps must have a uniform interval with no gaps` | Missing row, or a DST spring-forward in local time | Fill the gap; carry real UTC offsets across DST |
 | `timestamps must be strictly increasing` | Unsorted rows, or a DST fall-back duplicate | Sort; use real offsets |
 | `at least two intervals are required to infer interval duration` | Single data row | Provide at least two |
-| `CSV exceeds the 100000-row limit` | Too many rows | Shorten the horizon — and note the solver limit is far lower |
+| `CSV exceeds the 100000-row limit` | Too many rows | Shorten the horizon. A year of quarter hours has 35,040 rows |
 | `hourly.csv exceeds the 25000000-byte limit` | File too large | Shorten or reduce precision |
 | `interval duration must not exceed 24 hours` | Spacing over one day | Use 24-hour intervals or finer |
 
