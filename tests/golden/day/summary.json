@@ -1,0 +1,145 @@
+{
+  "analysis_input_sha256": "e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749",
+  "dispatch_input_sha256": "cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7",
+  "dispatch_summary": {
+    "baseline_curtailed_energy_mwh": 1.6,
+    "baseline_export_energy_mwh": 38.6,
+    "baseline_market_value_eur": 1900.1,
+    "battery_discharge_energy_mwh": 8.64,
+    "curtailed_energy_mwh": 0.0,
+    "curtailment_reduction_fraction": 1.0,
+    "degradation_cost_eur": 90.0,
+    "ending_soc_kwh": 10000.0,
+    "equivalent_full_cycles": 0.45,
+    "export_energy_mwh": 39.465,
+    "grid_charge_energy_mwh": 0.0,
+    "import_fee_eur": 0.0,
+    "incremental_operating_value_eur": 764.525,
+    "market_value_eur": 2754.625,
+    "operating_value_eur": 2664.625,
+    "pv_energy_mwh": 40.2
+  },
+  "financial_summary": {
+    "analysis_input_sha256": "e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749",
+    "cash_flows_eur": [
+      -5000000.0,
+      179051.625,
+      171470.5925,
+      163961.18065,
+      156520.357037,
+      149145.117896,
+      141832.486898,
+      134579.513948,
+      127383.273992,
+      120240.865841,
+      113149.411,
+      106106.052506,
+      99107.953776,
+      92152.297467,
+      85236.284339,
+      78357.13213
+    ],
+    "discounted_payback_years": null,
+    "dispatch_input_sha256": "cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7",
+    "irr_fraction": -0.112486,
+    "lcos_eur_per_mwh": 265.973536,
+    "npv_eur": -3818737.079619,
+    "simple_payback_years": null,
+    "warnings": []
+  },
+  "generated_at_utc": "varies",
+  "inputs": {
+    "battery": {
+      "calendar_fade_fraction_per_year": 0.0,
+      "charge_efficiency": 0.96,
+      "cycling_fade_fraction_per_efc": 0.0,
+      "degradation_cost_eur_per_mwh_dc_discharged": 10.0,
+      "discharge_efficiency": 0.96,
+      "energy_capacity_kwh": 20000.0,
+      "initial_soc_fraction": 0.5,
+      "max_charge_power_kw": 5000.0,
+      "max_discharge_power_kw": 5000.0,
+      "max_equivalent_full_cycles_per_year": null,
+      "maximum_soc_fraction": 0.95,
+      "minimum_capacity_fraction": 0.0,
+      "minimum_soc_fraction": 0.2,
+      "terminal_soc_fraction": 0.5
+    },
+    "dataset": {
+      "currency": "EUR",
+      "license_id": "CC0-1.0",
+      "name": "Deterministic synthetic summer-day profile",
+      "source": "Created for repository tests and demonstration; not measured data",
+      "synthetic": true,
+      "timezone_name": "UTC"
+    },
+    "financial": {
+      "annual_benefit_degradation_fraction": 0.02,
+      "annual_fixed_opex_eur": 100000.0,
+      "annual_opex_escalation_fraction": 0.02,
+      "annualization_factor": 365.0,
+      "capex_eur": 5000000.0,
+      "discount_rate_fraction": 0.08,
+      "project_life_years": 15
+    },
+    "grid": {
+      "allow_grid_charging": false,
+      "export_limit_kw": 5000.0,
+      "import_fee_eur_per_mwh": null,
+      "import_limit_kw": 0.0
+    },
+    "time_series": {
+      "end": "2026-06-16T00:00:00+00:00",
+      "interval_count": 24,
+      "interval_hours": 1.0,
+      "maximum_market_price_eur_per_mwh": 140.0,
+      "mean_market_price_eur_per_mwh": 57.0,
+      "minimum_market_price_eur_per_mwh": 28.0,
+      "start": "2026-06-15T00:00:00+00:00"
+    }
+  },
+  "limitations": [
+    "Results are scenario calculations, not a forecast or engineering certification.",
+    "Financial metrics are unlevered and pre-tax.",
+    "The model excludes network losses outside the stated battery efficiencies."
+  ],
+  "model_version": "dispatch-milp-1.2",
+  "scenario_name": "Synthetic 5 MW PV plus 5 MW / 20 MWh BESS",
+  "schema_version": "1.0",
+  "solver": {
+    "backend_name": "HiGHS",
+    "backend_version": "varies",
+    "interface_name": "scipy.optimize.milp",
+    "interface_version": "varies",
+    "numpy_blas_name": "varies",
+    "numpy_blas_version": "varies",
+    "numpy_version": "varies",
+    "phases": {
+      "economic": {
+        "achieved_relative_mip_gap": "varies",
+        "message": "varies",
+        "objective_unit": "EUR minimized (negative operating value)",
+        "objective_value": "varies",
+        "status": "optimal",
+        "status_code": 0
+      },
+      "refinement": {
+        "achieved_relative_mip_gap": "varies",
+        "message": "varies",
+        "objective_unit": "MWh-equivalent throughput refinement",
+        "objective_value": "varies",
+        "status": "optimal",
+        "status_code": 0
+      }
+    },
+    "requested_relative_mip_gap": 1e-08,
+    "time_limit_seconds_per_phase": 60.0
+  },
+  "units": {
+    "currency": "EUR",
+    "interval_energy": "MWh",
+    "market_price": "EUR/MWh",
+    "power": "kW AC",
+    "stored_energy": "kWh DC"
+  }
+}
