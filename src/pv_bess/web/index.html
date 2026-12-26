@@ -5,10 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Upload a PV-BESS scenario and its time series, run the dispatch optimization, and read the results as charts."
+      content="Run the dispatch of a PV plant with a battery, and read its schedule, its figures and its cash flow."
     />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#0f2e1f" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
@@ -16,282 +15,651 @@
     <title>PV-BESS dispatch explorer</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
-    <script src="./app.js" defer></script>
+    <script src="./theme.js"></script>
+    <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <a class="skip-link" href="#main-content">Skip to dispatch results</a>
+    <a class="skip-link" href="#main-content">Skip to the main content</a>
 
-    <header class="site-header">
-      <div class="header-inner">
-        <div class="brand" aria-label="PV-BESS dispatch explorer">
-          <span class="brand-mark" aria-hidden="true">PB</span>
-          <span>
-            <strong>PV-BESS Dispatch</strong>
-            <small>Scenario calculation explorer</small>
-          </span>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="./favicon.svg" alt="" width="24" height="24" />
+          <h1>PV-BESS dispatch explorer</h1>
+          <span id="app-version" class="version" hidden></span>
         </div>
-        <div class="environment-badge">
-          <span aria-hidden="true">●</span> Scenario calculations, not forecasts
-        </div>
+        <nav aria-label="Documentation">
+          <a
+            href="https://github.com/NishikawaButterfly/pv-bess-hybrid/blob/main/docs/user-guide/README.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >User guide<span class="sr-only"> (new tab)</span></a
+          >
+          <a href="./docs" target="_blank" rel="noopener noreferrer"
+            >API<span class="sr-only"> (new tab)</span></a
+          >
+          <a
+            href="https://github.com/NishikawaButterfly/pv-bess-hybrid"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Source<span class="sr-only"> (new tab)</span></a
+          >
+        </nav>
+        <fieldset class="segmented">
+          <legend class="sr-only">Theme</legend>
+          <label><input type="radio" name="theme" value="system" checked /><span>System</span></label>
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </fieldset>
       </div>
     </header>
 
-    <main id="main-content" class="page-shell" tabindex="-1">
-      <section class="hero" aria-labelledby="page-title">
-        <div>
-          <p class="eyebrow">Solar-plus-storage dispatch</p>
-          <h1 id="page-title">Run a dispatch scenario and read the result as charts.</h1>
-          <p class="hero-copy">
-            Upload the scenario JSON and its hourly CSV, let the kernel solve the battery
-            dispatch, and inspect production, prices, battery flows, grid exchange, and the
-            financial summary for that one scenario.
-          </p>
-        </div>
-        <aside class="scope-notice" aria-labelledby="scope-title">
-          <div class="scope-icon" aria-hidden="true">i</div>
-          <div>
-            <h2 id="scope-title">Model scope</h2>
-            <p>
-              The scope is dispatch plus unlevered, pre-tax investment math. Results are
-              scenario calculations, not forecasts, grid-code studies, equipment
-              certifications, or investment advice.
-            </p>
-          </div>
-        </aside>
-      </section>
-
-      <section class="control-panel" aria-labelledby="run-title">
-        <div class="control-heading">
-          <div>
-            <p class="section-kicker">Scenario inputs</p>
-            <h2 id="run-title">Upload and run</h2>
-            <p class="data-notice">
-              The files go to the server that shows this page, and it keeps nothing after its
-              answer. On a public server, such as the live explorer, use the sample files or
-              invented data, and not those of a real project.
-            </p>
-          </div>
-        </div>
-
-        <form id="dispatch-form" novalidate>
-          <div class="control-grid">
-            <div class="field">
-              <label for="scenario-input">Scenario JSON</label>
+    <main id="main-content" class="workspace" tabindex="-1">
+      <div class="sidebar">
+        <section class="panel" aria-labelledby="inputs-title">
+          <h2 id="inputs-title">Inputs</h2>
+          <form id="dispatch-form" novalidate>
+            <div class="picker" data-state="empty">
+              <label for="scenario-input">Scenario</label>
+              <span id="scenario-help" class="picker-help">JSON, up to 1&nbsp;MB</span>
+              <span id="scenario-file" class="picker-file">Choose or drop a file</span>
+              <span id="scenario-state" class="picker-state"></span>
               <input
                 id="scenario-input"
                 type="file"
                 accept=".json,application/json"
-                aria-describedby="scenario-help"
+                aria-describedby="scenario-help scenario-file scenario-state"
                 required
               />
-              <p id="scenario-help" class="field-help">
-                The scenario file with battery, grid, and financial assumptions
-                (1&nbsp;MB limit).
-              </p>
             </div>
-            <div class="field">
-              <label for="time-series-input">Time-series CSV</label>
+            <div class="picker" data-state="empty">
+              <label for="time-series-input">Time series</label>
+              <span id="time-series-help" class="picker-help">CSV, up to 25&nbsp;MB</span>
+              <span id="time-series-file" class="picker-file">Choose or drop a file</span>
+              <span id="time-series-state" class="picker-state"></span>
               <input
                 id="time-series-input"
                 type="file"
                 accept=".csv,text/csv"
-                aria-describedby="time-series-help"
+                aria-describedby="time-series-help time-series-file time-series-state"
                 required
               />
-              <p id="time-series-help" class="field-help">
-                Header must be exactly timestamp,pv_power_kw,market_price_eur_per_mwh
-                (25&nbsp;MB limit).
-              </p>
             </div>
-            <div class="run-actions">
+            <div class="form-actions">
               <button id="run-button" class="button button-primary" type="submit" disabled>
-                <span aria-hidden="true">▶</span> Run dispatch
+                Run
               </button>
-              <p class="field-help">
-                Both files are posted to this server's /api/v1/dispatch endpoint; the solve
-                can take up to a couple of minutes.
+              <button id="sample-button" class="button" type="button">Use the sample day</button>
+            </div>
+          </form>
+
+          <div id="status-panel" class="status" role="status" aria-live="polite" data-kind="idle">
+            <span id="status-symbol" class="symbol" aria-hidden="true">–</span>
+            <div>
+              <strong id="status-title">Waiting for input files</strong>
+              <p id="status-detail">
+                Choose a scenario JSON and its time-series CSV to enable the run.
               </p>
             </div>
           </div>
-        </form>
 
-        <div id="status-panel" class="status-panel" role="status" aria-live="polite">
-          <span id="status-symbol" class="status-symbol" aria-hidden="true">—</span>
-          <div>
-            <strong id="status-title">Waiting for input files</strong>
-            <p id="status-detail">Choose a scenario JSON and its time-series CSV to enable the run.</p>
+          <p class="note">
+            The files go to the server that shows this page, and it keeps nothing after its answer.
+            On a public server, such as the live explorer, use the sample files or invented data,
+            and not those of a real project.
+          </p>
+        </section>
+
+        <section id="run-inputs" class="panel" aria-labelledby="run-inputs-title" hidden>
+          <h2 id="run-inputs-title">Inputs of this run</h2>
+          <div id="run-inputs-groups"></div>
+        </section>
+      </div>
+
+      <div class="output">
+        <section id="empty-state" class="panel" aria-labelledby="empty-title">
+          <div id="progress" class="progress" hidden></div>
+          <h2>
+            <span id="empty-title">No result yet</span> <span id="elapsed" aria-hidden="true"></span>
+          </h2>
+          <p id="empty-detail">One run solves one scenario. It takes three steps.</p>
+          <ol id="steps" class="steps">
+            <li>
+              <h3>Choose the two files</h3>
+              <p>
+                The scenario has the battery, the grid connection and the financial assumptions.
+                The time series has the PV power and the market price of each interval, under the
+                header
+                <code>timestamp,<wbr />pv_power_kw,<wbr />market_price_eur_per_mwh</code>. Without files
+                at hand, use the sample day: 24 invented hours.
+              </p>
+            </li>
+            <li>
+              <h3>Run</h3>
+              <p>
+                The server looks for the schedule of the battery with the highest operating value,
+                and tries to prove that no other is better. It can take up to a couple of minutes.
+              </p>
+            </li>
+            <li>
+              <h3>Read the result</h3>
+              <p>
+                NPV, IRR, payback and LCOS. The price, the power flows and the state of charge of
+                each interval. The cash flow of each year. The files <code>summary.json</code> and
+                <code>dispatch.csv</code> to download.
+              </p>
+            </li>
+          </ol>
+          <p class="note">
+            The scope is dispatch plus unlevered, pre-tax investment math. Results are scenario
+            calculations, not forecasts, grid-code studies, equipment certifications, or investment
+            advice.
+          </p>
+        </section>
+
+        <div id="results" hidden>
+          <div id="other-files-notice" class="alert" hidden>
+            <span class="symbol" aria-hidden="true">!</span>
+            <p id="other-files-text"></p>
           </div>
+
+          <section id="result-summary" class="panel" aria-labelledby="results-title">
+            <div class="panel-head">
+              <h2 id="results-title" class="result-title" tabindex="-1"></h2>
+              <div class="actions">
+                <button id="download-summary" class="button" type="button">
+                  Download summary.json
+                </button>
+                <button id="download-dispatch" class="button" type="button">
+                  Download dispatch.csv
+                </button>
+                <button id="print-button" class="button" type="button">Print</button>
+              </div>
+            </div>
+            <dl class="facts">
+              <div>
+                <dt>First interval</dt>
+                <dd id="fact-first"></dd>
+              </div>
+              <div>
+                <dt>Last interval</dt>
+                <dd id="fact-last"></dd>
+              </div>
+              <div>
+                <dt>Time zone</dt>
+                <dd id="fact-zone"></dd>
+              </div>
+              <div>
+                <dt>Length</dt>
+                <dd id="fact-length"></dd>
+              </div>
+              <div>
+                <dt>Data</dt>
+                <dd id="fact-data"></dd>
+              </div>
+              <div>
+                <dt>Calculated</dt>
+                <dd id="fact-calculated"></dd>
+              </div>
+              <div>
+                <dt>Economic phase</dt>
+                <dd id="fact-economic"></dd>
+              </div>
+              <div>
+                <dt>Refinement phase</dt>
+                <dd id="fact-refinement"></dd>
+              </div>
+              <div>
+                <dt>Dispatch input SHA-256</dt>
+                <dd class="hash">
+                  <code id="dispatch-hash"></code>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-copy="dispatch-hash"
+                    aria-label="Copy the dispatch input hash"
+                  >
+                    Copy
+                  </button>
+                </dd>
+              </div>
+              <div>
+                <dt>Analysis input SHA-256</dt>
+                <dd class="hash">
+                  <code id="analysis-hash"></code>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-copy="analysis-hash"
+                    aria-label="Copy the analysis input hash"
+                  >
+                    Copy
+                  </button>
+                </dd>
+              </div>
+              <div>
+                <dt>Solver</dt>
+                <dd id="fact-solver"></dd>
+              </div>
+              <div>
+                <dt>Model</dt>
+                <dd id="fact-model"></dd>
+              </div>
+            </dl>
+            <p id="downloads-note" class="note">
+              The downloads are the two files that the command line writes for these inputs. With
+              both in one folder, <code class="command">pv-bess export-xlsx</code> makes a workbook.
+            </p>
+            <p id="copy-status" class="sr-only" role="status"></p>
+          </section>
+
+          <section id="warnings-panel" class="alert" aria-labelledby="warnings-title" hidden>
+            <span class="symbol" aria-hidden="true">!</span>
+            <div>
+              <h3 id="warnings-title">Warnings</h3>
+              <ul id="warnings-list"></ul>
+            </div>
+          </section>
+
+          <section class="panel figures" aria-label="Figures">
+            <dl class="figure-grid">
+              <div class="figure figure-lead">
+                <dt>Net present value (NPV)</dt>
+                <dd id="metric-npv" class="figure-value"></dd>
+                <dd id="note-npv" class="figure-note"></dd>
+              </div>
+              <div class="figure">
+                <dt>Internal rate of return (IRR)</dt>
+                <dd id="metric-irr" class="figure-value"></dd>
+                <dd id="note-irr" class="figure-note"></dd>
+              </div>
+              <div class="figure">
+                <dt>Payback</dt>
+                <dd class="figure-pair">
+                  <span>Simple</span> <b id="metric-simple-payback"></b>
+                </dd>
+                <dd class="figure-pair">
+                  <span>Discounted</span> <b id="metric-discounted-payback"></b>
+                </dd>
+                <dd id="note-payback" class="figure-note"></dd>
+              </div>
+              <div class="figure">
+                <dt>Levelized cost of storage (LCOS)</dt>
+                <dd id="metric-lcos" class="figure-value"></dd>
+                <dd id="note-lcos" class="figure-note"></dd>
+              </div>
+              <div class="figure">
+                <dt>Added operating value</dt>
+                <dd id="metric-added-value" class="figure-value"></dd>
+                <dd class="figure-note">
+                  In this horizon, over the same plant without the battery
+                </dd>
+              </div>
+              <div class="figure">
+                <dt>Curtailment reduction</dt>
+                <dd id="metric-curtailment" class="figure-value"></dd>
+                <dd id="note-curtailment" class="figure-note"></dd>
+              </div>
+              <div class="figure">
+                <dt>Equivalent full cycles</dt>
+                <dd id="metric-cycles" class="figure-value"></dd>
+                <dd class="figure-note">In this horizon, not per year</dd>
+              </div>
+              <div id="metric-eol-card" class="figure" hidden>
+                <dt>End-of-life capacity</dt>
+                <dd id="metric-eol-capacity" class="figure-value"></dd>
+                <dd id="note-eol" class="figure-note"></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="panel" aria-labelledby="dispatch-title">
+            <div class="panel-head">
+              <h3 id="dispatch-title">Dispatch</h3>
+              <div id="view-controls" class="view-controls">
+                <fieldset id="view-kinds" class="segmented">
+                  <legend class="sr-only">Length of the view</legend>
+                  <label><input type="radio" name="view" value="day" /><span>Day</span></label>
+                  <label><input type="radio" name="view" value="week" /><span>Week</span></label>
+                  <label><input type="radio" name="view" value="month" /><span>Month</span></label>
+                  <label><input type="radio" name="view" value="all" checked /><span>All</span></label>
+                </fieldset>
+                <div class="stepper">
+                  <button id="view-previous" class="button" type="button">Previous</button>
+                  <output id="view-range"></output>
+                  <button id="view-next" class="button" type="button">Next</button>
+                </div>
+              </div>
+            </div>
+            <p id="averages-note" class="note" hidden></p>
+
+            <div id="dispatch-plots" class="plots">
+              <div class="plot-scrubber">
+                <label for="interval-input">Interval</label>
+                <input id="interval-input" type="range" min="0" step="1" value="0" />
+                <output id="interval-time" for="interval-input" aria-live="off"></output>
+              </div>
+
+              <figure class="plot" aria-labelledby="price-title">
+                <figcaption>
+                  <h4 id="price-title">Market price</h4>
+                  <span>EUR/MWh</span>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-table="price"
+                    aria-label="Table of the market price"
+                    aria-expanded="false"
+                    aria-controls="table-price"
+                  >
+                    Table
+                  </button>
+                </figcaption>
+                <svg id="chart-price" class="chart-svg" role="img"></svg>
+                <div class="readout">
+                  <dl>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-price" d="M0 6h16" />
+                        </svg>
+                        <span data-view="intervals">Price</span>
+                        <span data-view="averages" hidden>Average</span>
+                      </dt>
+                      <dd id="value-price"></dd>
+                    </div>
+                    <div data-view="averages" hidden>
+                      <dt>Lowest</dt>
+                      <dd id="value-price-low"></dd>
+                    </div>
+                    <div data-view="averages" hidden>
+                      <dt>Highest</dt>
+                      <dd id="value-price-high"></dd>
+                    </div>
+                  </dl>
+                </div>
+                <div
+                  id="table-price"
+                  class="table-scroll"
+                  role="region"
+                  aria-labelledby="price-title"
+                  tabindex="0"
+                  hidden
+                ></div>
+              </figure>
+
+              <figure class="plot" aria-labelledby="power-title">
+                <figcaption>
+                  <h4 id="power-title">Power</h4>
+                  <span>kW AC, to the grid above zero and into the battery below</span>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-table="power"
+                    aria-label="Table of the power"
+                    aria-expanded="false"
+                    aria-controls="table-power"
+                  >
+                    Table
+                  </button>
+                </figcaption>
+                <svg id="chart-power" class="chart-svg" role="img"></svg>
+                <div class="readout">
+                  <dl>
+                    <div class="readout-total">
+                      <dt>To the grid</dt>
+                      <dd id="value-export"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect class="chart-area mark-pv" width="16" height="12" />
+                        </svg>
+                        from PV
+                      </dt>
+                      <dd id="value-pv-export"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect class="chart-area mark-battery" width="16" height="12" />
+                        </svg>
+                        from battery
+                      </dt>
+                      <dd id="value-battery-export"></dd>
+                    </div>
+                  </dl>
+                  <dl>
+                    <div class="readout-total">
+                      <dt>Into the battery</dt>
+                      <dd id="value-charge"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect class="chart-area mark-pv" width="16" height="12" />
+                        </svg>
+                        from PV
+                      </dt>
+                      <dd id="value-pv-charge"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect
+                            class="chart-area mark-grid"
+                            fill="url(#hatch-grid)"
+                            width="16"
+                            height="12"
+                          />
+                        </svg>
+                        from grid
+                      </dt>
+                      <dd id="value-grid-charge"></dd>
+                    </div>
+                  </dl>
+                  <dl>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-pv" d="M0 6h16" />
+                        </svg>
+                        PV production
+                      </dt>
+                      <dd id="value-pv-power"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect
+                            class="chart-area mark-curtailed"
+                            fill="url(#hatch-curtailed)"
+                            width="16"
+                            height="12"
+                          />
+                        </svg>
+                        Curtailed PV
+                      </dt>
+                      <dd id="value-curtailed"></dd>
+                    </div>
+                  </dl>
+                </div>
+                <div
+                  id="table-power"
+                  class="table-scroll"
+                  role="region"
+                  aria-labelledby="power-title"
+                  tabindex="0"
+                  hidden
+                ></div>
+              </figure>
+
+              <figure class="plot" aria-labelledby="charge-title">
+                <figcaption>
+                  <h4 id="charge-title">State of charge</h4>
+                  <span>kWh DC</span>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-table="charge"
+                    aria-label="Table of the state of charge"
+                    aria-expanded="false"
+                    aria-controls="table-charge"
+                  >
+                    Table
+                  </button>
+                </figcaption>
+                <svg id="chart-charge" class="chart-svg" role="img"></svg>
+                <div class="readout">
+                  <dl>
+                    <div data-view="intervals">
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-battery" d="M0 6h16" />
+                        </svg>
+                        At the start
+                      </dt>
+                      <dd id="value-soc-start"></dd>
+                    </div>
+                    <div data-view="intervals">
+                      <dt>At the end</dt>
+                      <dd id="value-soc-end"></dd>
+                    </div>
+                    <div data-view="averages" hidden>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-battery" d="M0 6h16" />
+                        </svg>
+                        Average
+                      </dt>
+                      <dd id="value-soc"></dd>
+                    </div>
+                    <div data-view="averages" hidden>
+                      <dt>Lowest</dt>
+                      <dd id="value-soc-low"></dd>
+                    </div>
+                    <div data-view="averages" hidden>
+                      <dt>Highest</dt>
+                      <dd id="value-soc-high"></dd>
+                    </div>
+                  </dl>
+                </div>
+                <div
+                  id="table-charge"
+                  class="table-scroll"
+                  role="region"
+                  aria-labelledby="charge-title"
+                  tabindex="0"
+                  hidden
+                ></div>
+              </figure>
+            </div>
+          </section>
+
+          <section id="cash-panel" class="panel" aria-labelledby="cash-title">
+            <div class="panel-head">
+              <h3 id="cash-title">Cash flow</h3>
+            </div>
+            <div class="plots">
+              <div class="plot-scrubber">
+                <label for="year-input">Year</label>
+                <input id="year-input" type="range" min="0" step="1" value="0" />
+                <output id="year-text" for="year-input" aria-live="off"></output>
+              </div>
+              <figure class="plot" aria-labelledby="cash-title">
+                <figcaption>
+                  <span>EUR per project year, for the battery alone</span>
+                  <button
+                    class="button button-small"
+                    type="button"
+                    data-table="cash"
+                    aria-label="Table of the cash flow"
+                    aria-expanded="false"
+                    aria-controls="table-cash"
+                  >
+                    Table
+                  </button>
+                </figcaption>
+                <svg id="chart-cash" class="chart-svg" role="img"></svg>
+                <div class="readout">
+                  <dl>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <rect class="chart-bar mark-in" x="1" width="6" height="12" />
+                          <rect class="chart-bar mark-out" x="9" width="6" height="12" />
+                        </svg>
+                        Cash flow
+                      </dt>
+                      <dd id="value-cash-flow"></dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-running" d="M0 6h16" />
+                        </svg>
+                        Running total
+                      </dt>
+                      <dd id="value-running-total"></dd>
+                    </div>
+                    <div id="discounted-item">
+                      <dt>
+                        <svg class="key" viewBox="0 0 16 12" aria-hidden="true">
+                          <path class="chart-line mark-discounted" d="M0 6h16" />
+                        </svg>
+                        Discounted total
+                      </dt>
+                      <dd id="value-discounted-total"></dd>
+                    </div>
+                  </dl>
+                </div>
+                <div
+                  id="table-cash"
+                  class="table-scroll"
+                  role="region"
+                  aria-labelledby="cash-title"
+                  tabindex="0"
+                  hidden
+                ></div>
+              </figure>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="limitations-title">
+            <h3 id="limitations-title">Limitations</h3>
+            <p class="note">Read these before you quote a number.</p>
+            <ul id="limitations-list"></ul>
+          </section>
         </div>
-      </section>
-
-      <section id="empty-state" class="empty-state" aria-labelledby="empty-title">
-        <div class="empty-diagram" aria-hidden="true">
-          <span>PV</span><i></i><b>BESS</b><i></i><span>GRID</span>
-        </div>
-        <h2 id="empty-title">No dispatch result yet</h2>
-        <p id="empty-detail">Upload a scenario and its CSV, then run the dispatch to see charts and financial metrics.</p>
-      </section>
-
-      <div id="results" class="results" hidden>
-        <section class="results-heading" aria-labelledby="results-title">
-          <div>
-            <p class="section-kicker">Dispatch result</p>
-            <h2 id="results-title" tabindex="-1">Scenario outcome</h2>
-            <p id="result-summary" class="result-summary"></p>
-          </div>
-          <div class="result-downloads">
-            <button id="download-summary" class="button button-secondary" type="button">
-              Download summary.json
-            </button>
-            <button id="download-dispatch" class="button button-secondary" type="button">
-              Download dispatch.csv
-            </button>
-            <p class="field-help">
-              The two files that the command line writes for these inputs. With both in one
-              folder, <code>pv-bess export-xlsx</code> makes a workbook.
-            </p>
-          </div>
-        </section>
-
-        <p id="other-files-notice" class="result-notice" hidden></p>
-
-        <section id="warnings-panel" class="result-warnings" aria-labelledby="warnings-title" hidden>
-          <h3 id="warnings-title">Warnings</h3>
-          <ul id="warnings-list"></ul>
-        </section>
-
-        <section class="kpi-grid" aria-label="Financial and dispatch metrics for this scenario">
-          <article class="kpi-card">
-            <p class="kpi-label">NPV</p>
-            <p id="metric-npv" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Net present value of the battery increment, EUR, unlevered and pre-tax
-            </p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">IRR</p>
-            <p id="metric-irr" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Internal rate of return of the incremental cash flows for this scenario
-            </p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">Simple payback</p>
-            <p id="metric-simple-payback" class="kpi-value">—</p>
-            <p class="kpi-context">Years of undiscounted cash flows to recover the capex</p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">Discounted payback</p>
-            <p id="metric-discounted-payback" class="kpi-value">—</p>
-            <p class="kpi-context">Years of discounted cash flows to recover the capex</p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">LCOS</p>
-            <p id="metric-lcos" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Levelized cost of storage per discharged MWh, EUR/MWh
-            </p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">Curtailment reduction</p>
-            <p id="metric-curtailment" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Versus the PV-only baseline, over the uploaded series only
-            </p>
-          </article>
-          <article class="kpi-card">
-            <p class="kpi-label">Equivalent full cycles</p>
-            <p id="metric-cycles" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Battery cycles over the uploaded series, not per year
-            </p>
-          </article>
-          <article id="metric-eol-card" class="kpi-card" hidden>
-            <p class="kpi-label">End-of-life capacity</p>
-            <p id="metric-eol-capacity" class="kpi-value">—</p>
-            <p class="kpi-context">
-              Usable capacity in the final project year, from the scenario's fade parameters
-            </p>
-          </article>
-        </section>
-
-        <section class="panel chart-panel" aria-labelledby="chart-pv-title">
-          <div class="panel-heading">
-            <div>
-              <p class="section-kicker">Inputs</p>
-              <h2 id="chart-pv-title">PV production and market price</h2>
-            </div>
-          </div>
-          <figure class="chart-figure">
-            <div class="chart-frame">
-              <svg id="chart-pv" class="chart-svg" viewBox="0 0 960 380" role="img"></svg>
-            </div>
-            <figcaption id="chart-pv-legend" class="chart-legend-row"></figcaption>
-          </figure>
-          <details class="chart-data">
-            <summary>View PV production and price as a table</summary>
-            <div class="table-scroll" tabindex="0" aria-label="Scrollable PV production and price table">
-              <table id="chart-pv-table"></table>
-            </div>
-          </details>
-        </section>
-
-        <section class="panel chart-panel" aria-labelledby="chart-battery-title">
-          <div class="panel-heading">
-            <div>
-              <p class="section-kicker">Battery</p>
-              <h2 id="chart-battery-title">Battery charge, discharge, and state of charge</h2>
-            </div>
-          </div>
-          <figure class="chart-figure">
-            <div class="chart-frame">
-              <svg id="chart-battery" class="chart-svg" viewBox="0 0 960 380" role="img"></svg>
-            </div>
-            <figcaption id="chart-battery-legend" class="chart-legend-row"></figcaption>
-          </figure>
-          <details class="chart-data">
-            <summary>View battery flows and state of charge as a table</summary>
-            <div class="table-scroll" tabindex="0" aria-label="Scrollable battery flows table">
-              <table id="chart-battery-table"></table>
-            </div>
-          </details>
-        </section>
-
-        <section class="panel chart-panel" aria-labelledby="chart-grid-title">
-          <div class="panel-heading">
-            <div>
-              <p class="section-kicker">Point of connection</p>
-              <h2 id="chart-grid-title">Grid export, grid import, and curtailment</h2>
-            </div>
-          </div>
-          <figure class="chart-figure">
-            <div class="chart-frame">
-              <svg id="chart-grid" class="chart-svg" viewBox="0 0 960 380" role="img"></svg>
-            </div>
-            <figcaption id="chart-grid-legend" class="chart-legend-row"></figcaption>
-          </figure>
-          <details class="chart-data">
-            <summary>View grid exchange and curtailment as a table</summary>
-            <div class="table-scroll" tabindex="0" aria-label="Scrollable grid exchange table">
-              <table id="chart-grid-table"></table>
-            </div>
-          </details>
-        </section>
-
-        <section class="panel" aria-labelledby="limitations-title">
-          <div class="panel-heading">
-            <div>
-              <p class="section-kicker">Read before quoting numbers</p>
-              <h2 id="limitations-title">Limitations</h2>
-            </div>
-          </div>
-          <ul id="limitations-list" class="limitations-list"></ul>
-        </section>
       </div>
     </main>
 
-    <footer class="site-footer">
-      <p>Scenario calculations only · No forecasts · No investment advice</p>
+    <footer>
+      <p>Scenario calculations only. No forecasts. No investment advice.</p>
     </footer>
+
+    <svg class="patterns" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern
+          id="hatch-curtailed"
+          width="6"
+          height="6"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <path class="hatch mark-pv" d="M1 0v6" />
+        </pattern>
+        <pattern
+          id="hatch-grid"
+          width="5"
+          height="5"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(-45)"
+        >
+          <rect class="hatch-ground mark-grid" width="5" height="5" />
+          <path class="hatch mark-grid" d="M1 0v5" />
+        </pattern>
+      </defs>
+    </svg>
   </body>
 </html>
