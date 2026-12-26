@@ -6,7 +6,8 @@ see when a run misbehaves.
 
 ## The two phases
 
-**Economic phase.** Maximises operating value — market value less the degradation reserve.
+**Economic phase.** Maximises operating value — market value less the import fee and the
+degradation reserve.
 Its objective is reported as a minimised negative, so the sample's `-2664.625` means
 EUR 2,664.625 of operating value.
 

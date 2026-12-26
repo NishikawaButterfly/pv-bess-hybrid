@@ -11,16 +11,16 @@ interval. One series, both directions.
 That is the model's most consequential simplification on the revenue side. It means:
 
 - Battery export earns the same price PV export earns in that interval.
-- Grid charging costs exactly that price, with no import tariff, no network charge, no
-  levy, no imbalance exposure, and no spread between buy and sell.
-- There is no bid-ask, no market access constraint, and no minimum bid size.
+- Grid charging costs that price, plus the `import_fee_eur_per_mwh` of the grid block if you
+  give one.
+- There is no imbalance exposure, no market access constraint, and no minimum bid size.
 
 For a real project the buy price is usually materially above the sell price once network
-charges and levies are added. The model has no field for that difference, so a
-grid-charging scenario run against a single series **overstates the arbitrage margin**.
-The honest workaround is to treat grid-charging results as an upper bound, and to note
-the omission wherever you quote them. See [grid charging](15-grid-charging.md) for what
-this does to a worked case.
+charges and levies are added. **Do not add them to this series**, because battery and PV
+export would earn them. Put them in `import_fee_eur_per_mwh`, which only energy from the
+grid pays. Without it, a grid-charging scenario **overstates the arbitrage margin**, and the
+run says so in a warning. See [grid charging](15-grid-charging.md) for what the fee does to a
+worked case.
 
 ## Units and bounds
 
@@ -96,7 +96,8 @@ The single series carries the energy price and nothing else. Absent from the mod
 entirely:
 
 - capacity, ancillary-service, or balancing-market revenue;
-- network charges, levies, and taxes in either direction;
+- network charges, levies, and taxes on what is exported, and charges for the capacity of the
+  connection;
 - imbalance costs and penalties;
 - PPA structures, floors, caps, or contract-for-difference settlement;
 - curtailment compensation from the network operator.

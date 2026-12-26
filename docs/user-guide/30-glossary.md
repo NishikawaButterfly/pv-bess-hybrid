@@ -44,6 +44,9 @@ figure.
 
 **Horizon** — The modelled period, from the first interval start to the end of the last.
 
+**Import fee** — What a MWh from the grid costs on top of its market price, one number for the
+whole horizon. Paid only on energy that the battery takes from the grid.
+
 **Incremental operating value** — Optimised operating value minus baseline market value.
 The battery's contribution over the modelled period, and the basis of every cash flow.
 
@@ -53,7 +56,7 @@ timestamps and must be uniform throughout.
 **Market value** — `(pv_export + battery_export - grid_charge) x hours x price / 1000`.
 Negative in an interval that imports.
 
-**Operating value** — Market value less the degradation reserve.
+**Operating value** — Market value less the import fee and the degradation reserve.
 
 **Point of connection** — The single modelled grid interface. Import and export cannot occur
 in the same interval.
@@ -135,11 +138,11 @@ hashes.
 **Analysis input SHA-256** — Hash of the dispatch inputs plus every financial assumption,
 plus the fade parameters when non-zero.
 
-**Dispatch input SHA-256** — Hash of everything defining the optimisation problem: scenario
-name, dataset metadata, battery (excluding fade), grid, and every interval. Two runs sharing
-it solved the same problem.
+**Dispatch input SHA-256** — Hash of everything defining the optimisation problem: dataset
+metadata, battery (excluding fade), grid, and every interval. The name of the scenario is not
+in it. Two runs sharing it solved the same problem.
 
-**Model version** — `dispatch-milp-1.1`. Identifies the formulation.
+**Model version** — `dispatch-milp-1.2`. Identifies the formulation.
 
 **Schema version** — `1.0`. Identifies the scenario file format.
 
@@ -150,7 +153,7 @@ boundary.
 
 **Capacity factor, LCOE, availability, degradation curve, round-trip efficiency** (as an
 input field), **augmentation, replacement CAPEX, salvage value, WACC, levered IRR, DSCR,
-tax equity, capacity payment, ancillary services, imbalance, tariff, self-consumption,
+tax equity, capacity payment, ancillary services, imbalance, time-of-use tariff, self-consumption,
 demand charge, forecast error, confidence interval.**
 
 None of these exist anywhere in the inputs or outputs. If your analysis needs one, it lives

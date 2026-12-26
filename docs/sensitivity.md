@@ -27,6 +27,7 @@ The spec is a small JSON file. Each supported parameter maps to either a list of
 | `charge_efficiency` | battery charge efficiency | multipliers or values |
 | `discharge_efficiency` | battery discharge efficiency | multipliers or values |
 | `degradation_cost_eur_per_mwh_dc_discharged` | degradation reserve price | multipliers or values |
+| `import_fee_eur_per_mwh` | what a MWh from the grid costs on top of its price | values, or multipliers if the scenario has a fee |
 | `capex_eur` | project CAPEX in the financial evaluation | multipliers or values |
 | `discount_rate_fraction` | the discount rate in the financial evaluation | multipliers or values |
 

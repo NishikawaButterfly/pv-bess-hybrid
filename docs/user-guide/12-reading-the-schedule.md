@@ -9,7 +9,7 @@ reads a real schedule.
 dispatch_input_sha256,analysis_input_sha256,timestamp,interval_hours,pv_power_kw,
 market_price_eur_per_mwh,pv_export_kw,pv_charge_kw,grid_charge_kw,battery_export_kw,
 grid_export_kw,curtailed_pv_kw,soc_start_kwh,soc_end_kwh,market_value_eur,
-degradation_cost_eur,net_operating_value_eur
+import_fee_eur,degradation_cost_eur,net_operating_value_eur
 ```
 
 | Column | Unit | Meaning |
@@ -29,8 +29,9 @@ degradation_cost_eur,net_operating_value_eur
 | `soc_start_kwh` | kWh DC | Stored energy at interval start |
 | `soc_end_kwh` | kWh DC | Stored energy at interval end |
 | `market_value_eur` | EUR | Value of the interval's net grid position |
+| `import_fee_eur` | EUR | What the energy from the grid costs on top of its price |
 | `degradation_cost_eur` | EUR | The reserve charged on DC energy discharged |
-| `net_operating_value_eur` | EUR | `market_value_eur - degradation_cost_eur` |
+| `net_operating_value_eur` | EUR | `market_value_eur - import_fee_eur - degradation_cost_eur` |
 
 Note the two mixed unit systems in one row: **powers are AC kW, stored energy is DC kWh.**
 Every SOC change reflects an efficiency conversion, so SOC never moves by the same number

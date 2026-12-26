@@ -87,6 +87,11 @@ rejected, because it would be a contradiction rather than a harmless combination
 error: import_limit_kw must be positive when grid charging is enabled
 ```
 
+With grid charging on, add `import_fee_eur_per_mwh`: what a MWh from the grid costs on top of
+its price. [Grid charging](15-grid-charging.md) shows what it does. Without the field the
+energy is bought at the market price alone, and the run says so in a warning. Give `0` if
+that is what you mean.
+
 ## The financial block
 
 ```json
