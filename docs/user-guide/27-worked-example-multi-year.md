@@ -9,8 +9,8 @@ pv-bess run --scenario sample-data/monthly/scenario.json --output results/monthl
 ```
 
 Completed in 2.7 seconds. Dispatch hash
-`45d62c07d58c8f381138cc54da10605c4a2fd5d75e38b84ef15ee45801964958`, analysis hash
-`a9b25aaec1e112250cd3bf2b3dc024fa27e4f6e8e69fe6ea01a6306b8a26e884` — both matching the
+`a22b0bd8c8d534a076436f74756ebb6f64770211fab7498571563780308e286f`, analysis hash
+`3b1b8510f8fcc219aff605b29239a74a6b7d67865c166f1b3ddd4d307d3e0ea5` — both matching the
 repository's published anchors.
 
 ## The scenario
@@ -122,8 +122,8 @@ fade per year = 0.02 + 0.00005 x 272.52 = 0.033626
 
 | Metric | No fade | With fade |
 | --- | ---: | ---: |
-| Dispatch hash | `45d62c07…` | `45d62c07…` (identical) |
-| Analysis hash | `a9b25aae…` | `14eebf9b…` |
+| Dispatch hash | `a22b0bd8…` | `a22b0bd8…` (identical) |
+| Analysis hash | `3b1b8510…` | `a081ee8e…` |
 | Every dispatch KPI | — | identical |
 | NPV at 8% | EUR -4,751,352.98 | EUR -4,964,549.26 |
 | IRR | `null` | `null` |

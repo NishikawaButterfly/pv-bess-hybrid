@@ -81,7 +81,7 @@ returns the summary the CLI writes rather than building its own. A mistyped
 time with a schedule to return. Read it before you read `npv_eur`.
 
 Verified against the sample: the API returns dispatch hash
-`76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491` and NPV
+`cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7` and NPV
 EUR -3,818,737.07961859 — identical to the CLI, as it must be, since it is the same code.
 The request completed in 0.15 seconds and returned 11,735 bytes for 24 intervals.
 

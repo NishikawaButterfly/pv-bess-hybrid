@@ -5,7 +5,7 @@
 The root object requires:
 
 - `schema_version`: currently `1.0`;
-- `name`: non-blank scenario name;
+- `name`: non-blank scenario name, a label that is not part of the input hashes;
 - `time_series_csv`: relative companion path that cannot escape the scenario directory;
 - `dataset`: provenance and currency metadata;
 - `battery`: AC power, DC energy, SOC, efficiency, and degradation-reserve assumptions;

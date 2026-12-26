@@ -97,10 +97,10 @@ Committed monthly fixture (hashes are also asserted by the test suite):
 
 | Evidence | Value |
 | --- | --- |
-| Dispatch input SHA-256 | `45d62c07d58c8f381138cc54da10605c4a2fd5d75e38b84ef15ee45801964958` |
-| Complete analysis SHA-256 | `a9b25aaec1e112250cd3bf2b3dc024fa27e4f6e8e69fe6ea01a6306b8a26e884` |
+| Dispatch input SHA-256 | `a22b0bd8c8d534a076436f74756ebb6f64770211fab7498571563780308e286f` |
+| Complete analysis SHA-256 | `3b1b8510f8fcc219aff605b29239a74a6b7d67865c166f1b3ddd4d307d3e0ea5` |
 
-The full year as a scenario of its own: generate the year CSV, copy `sample-data/monthly/scenario.json` next to it, and change only `time_series_csv` to the generated file and `annualization_factor` to 1. `pv-bess validate` then reports dispatch input SHA-256 `ae2cb81d51cf618fd59092f7159e03a8489a75dc92e0bcadcc08ef7bb852b507` for 8,760 intervals.
+The full year as a scenario of its own: generate the year CSV, copy `sample-data/monthly/scenario.json` next to it, and change only `time_series_csv` to the generated file and `annualization_factor` to 1. `pv-bess validate` then reports dispatch input SHA-256 `125b59915a966cf92c47e9c277e5136bf4c6553743aca9053652140226593876` for 8,760 intervals.
 
 ```bash
 python tools/make_synthetic_year.py --seed 2026 --output year.csv
