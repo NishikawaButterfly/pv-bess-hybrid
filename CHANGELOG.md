@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ## [Unreleased]
 
+### Fixed
+
+- `pv-bess run` and `pv-bess sensitivity` check the output directory before they solve anything. They refused to overwrite earlier results only after the solve, so the work was thrown away. An `--output` that names a file is refused at the start as well, with a reason.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
