@@ -114,7 +114,7 @@ differences on other builds are expected; large ones are worth investigating.
 | SciPy | 1.18.0 |
 | HiGHS backend | 1.12.0 |
 | Schema version | `1.0` |
-| Model version | `dispatch-milp-1.0` |
+| Model version | `dispatch-milp-1.1` |
 | Operating system | Windows 10, 64-bit |
 
 Where a chapter uses a scenario that is not in the repository, the scenario is printed in

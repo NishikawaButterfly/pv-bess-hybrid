@@ -28,6 +28,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - the web page now shows the warnings of a result, above the metric cards, and the status of both solver phases. The API had been returning the warnings, but the page did not show them;
 
+- PV is no longer curtailed at a price of exactly zero when the grid can take it. Exporting and curtailing are worth the same there, the term that should settle the tie was too small for the solver to notice, and a plant with a battery could report more curtailment than the same plant without one. The operating value was right. `solver.phases.refinement.objective_value` is now battery throughput alone, and `model_version` is `dispatch-milp-1.1`. Among schedules that tie in value and throughput, another one may be chosen: on the bundled day, 1,775 kW are charged at 14:00 instead of 10:00, both at EUR 45/MWh;
+
 - the test suite on a kernel-only install, without the optional API stack: the web page tests now skip there like the other API tests, instead of erroring on an undefined `TestClient`. The Windows CI job, the only one that installs the kernel alone, had been reporting success over that error, because PowerShell took the step's exit code from its last command only; every CI step now runs under bash with `-e` and `-o pipefail`, so any failing command fails its job. Nothing under `src/` changes.
 
 ## [0.1.0] - 2026-08-02

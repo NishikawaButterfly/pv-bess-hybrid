@@ -9,7 +9,7 @@ from math import isfinite
 from typing import Literal
 
 SCHEMA_VERSION = "1.0"
-MODEL_VERSION = "dispatch-milp-1.0"
+MODEL_VERSION = "dispatch-milp-1.1"
 _MAX_POWER_KW = 1_000_000_000.0
 _MAX_ENERGY_KWH = 1_000_000_000_000.0
 _MAX_ABSOLUTE_PRICE_EUR_PER_MWH = 1_000_000.0

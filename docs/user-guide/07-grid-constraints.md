@@ -75,7 +75,7 @@ of import rather than as a net position: in an interval where the battery charge
 grid, PV export must be zero.
 
 That constraint has a cost the schedule makes visible. In the grid-charging run of
-[chapter 15](15-grid-charging.md), the 06:00 and 07:00 hours import 4,800 kW and 2,943 kW
+[chapter 15](15-grid-charging.md), the 06:00 and 07:00 hours import 4,800 kW and 4,200 kW
 while the plant is producing 200 kW and 800 kW of PV — and that PV goes into the battery
 rather than to market, because the connection is in import mode. The optimiser accepted
 that trade, but it is a real physical restriction and not an artefact.

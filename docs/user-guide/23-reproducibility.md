@@ -38,7 +38,9 @@ in particular changes the dispatch hash without changing a single number.
 `summary.json` and returned by `/health`. A different HiGHS build can select a different
 optimal vertex when several are tied.
 
-**The model version.** `dispatch-milp-1.0` identifies the formulation.
+**The model version.** `dispatch-milp-1.1` identifies the formulation. Since `1.0`, PV is no
+longer curtailed at a price of zero when the grid can take it, and a different schedule can
+win among those that tie.
 
 **The refinement phase.** This is the underappreciated one. A MILP often has many schedules
 achieving the same optimal value — the battery could take the same energy from different

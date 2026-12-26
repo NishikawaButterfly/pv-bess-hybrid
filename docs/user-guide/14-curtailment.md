@@ -71,10 +71,10 @@ shows how:
 | 00:00 | 0 | 45 | 0 | 0 | **5,000** | 0 | 4,791.7 |
 | 01:00 | 0 | 42 | 0 | 0 | 760 | 0 | 4,000.0 |
 | 08:00 | 1,800 | -20 | 0 | 0 | 0 | 1,800 | 4,000.0 |
-| 09:00 | 3,200 | -35 | 0 | 1,125 | 0 | 2,075 | 5,080.0 |
-| 10:00 | 4,500 | -40 | 0 | **4,500** | 0 | 0 | 9,400.0 |
-| 11:00 | 5,200 | -45 | 0 | 0 | 0 | 5,200 | 9,400.0 |
-| 12:00 | 5,800 | -50 | 0 | 0 | 0 | 5,800 | 9,400.0 |
+| 09:00 | 3,200 | -35 | 0 | 0 | 0 | 3,200 | 4,000.0 |
+| 10:00 | 4,500 | -40 | 0 | **4,500** | 0 | 0 | 8,320.0 |
+| 11:00 | 5,200 | -45 | 0 | 0 | 0 | 5,200 | 8,320.0 |
+| 12:00 | 5,800 | -50 | 0 | 1,125 | 0 | 4,675 | 9,400.0 |
 | 13:00 | 5,600 | -30 | 0 | 5,000 | 0 | 600 | 14,200.0 |
 | 14:00 | 5,000 | -10 | 0 | 5,000 | 0 | 0 | 19,000.0 |
 | 19:00 | 0 | 140 | 0 | 0 | 5,000 | 0 | 13,791.7 |
@@ -87,14 +87,14 @@ day at EUR 45/MWh, taking SOC from 10,000 down to 4,000 — the floor. Not becau
 a good price, but because the battery must be empty by mid-morning to catch free energy.
 A schedule that appears to sell into a mediocre price is often making room.
 
-**It charges hard at the most negative prices.** Note 10:00 at EUR -40 and 13:00 at
-EUR -30: full-power charging. The energy is not merely free, it is energy the alternative
-would have thrown away, and charging costs nothing at all in opportunity terms.
+**It charges while the price is negative.** Everything from 4,500 kW at 10:00 to full power
+at 13:00 and 14:00. The energy is not merely free, it is energy the alternative would have
+thrown away, and charging costs nothing at all in opportunity terms.
 
-**It still curtails 15.48 MWh.** The 11:00 and 12:00 hours — 5,200 and 5,800 kW at the
-most negative prices of the day — are curtailed entirely, because the battery is at 9,400
-kWh and its charge power is 5,000 kW while nothing can be exported. There is more free
-energy than there is room for it.
+**It still curtails 15.48 MWh.** From 08:00 to 14:00 the plant makes 31.10 MWh and none of
+it is worth exporting. The battery has room for 15.63 MWh of that, so the rest is lost.
+Which hours fill the battery makes no difference to the value, because the energy of each
+is worth nothing: this run leaves out all of 08:00, 09:00 and 11:00 and most of 12:00.
 
 The 50.2% reduction is real, but notice what it is: the battery is capturing energy the
 market was paying to reject. Whether that has commercial value depends entirely on whether
@@ -105,6 +105,11 @@ your offtake arrangement passes negative prices through — a question the model
 The optimiser will curtail rather than export whenever export value is negative, and this
 is deliberate. Voluntary curtailment is allowed precisely so the model does not force
 uneconomic export.
+
+At a price of exactly zero, exporting and curtailing are worth the same. The optimiser then
+exports what the grid connection can take, as the baseline does, and curtails only the rest.
+It does not store energy just to save it from curtailment, because that would use the battery
+for nothing.
 
 It follows that **a run showing zero curtailment is not automatically a good result**. On
 a site with negative prices, zero optimised curtailment would mean the plant was exporting

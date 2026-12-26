@@ -54,14 +54,14 @@ suggest.
 The sample day traces the classic single-cycle profile:
 
 ```text
-19,000 |                    ___________
-       |                  /            \
-       |                /               \
-       |              /                  \
-10,000 |____________/                     \______________
+19,000 |                          ________
+       |                        /          \
+       |                 ______/            \
+       |               /                     \
+10,000 |____________/                         \__________
        |
-       00:00      06:00    13:00   19:00  20:00     23:00
-       flat       charge   full    discharge      flat
+       00:00       06:00  10:00  14:00   19:00  20:00  23:00
+       flat        charge        full    discharge     flat
 ```
 
 Four phases, each with a cause:
@@ -70,12 +70,13 @@ Four phases, each with a cause:
 at EUR 30–45/MWh that can be sold at EUR 140 tomorrow evening — except the terminal
 constraint means it cannot be sold at all without being replaced. The battery waits.
 
-**Rising through the morning (06:00–13:00).** Every kW of PV goes to the battery while
-prices are at their daily lowest, then the flow splits as the SOC ceiling approaches.
+**Rising through the day (06:00–14:00).** Every kW of PV goes to the battery until 09:00,
+while prices are at their daily lowest. From 11:00 to 13:00 it takes only what the grid
+connection cannot, and at 14:00 it fills up.
 
-**Flat at the ceiling (13:00–18:00).** Full at 19,000 kWh. All PV now exports directly.
-Note that this is where the *highest* PV output of the day occurs — the battery is already
-full when the plant is at its best, which is a sizing signal.
+**Flat at the ceiling (14:00–18:00).** Full at 19,000 kWh. All PV now exports directly.
+The battery stops because it has no more room, not because there is no more PV. That is a
+sizing signal.
 
 **Falling into the evening peak (19:00–20:00).** Full-power discharge into EUR 140/MWh,
 then a partial discharge that lands exactly on 10,000 kWh.

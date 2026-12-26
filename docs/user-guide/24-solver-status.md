@@ -42,7 +42,7 @@ The `status` of each phase says what was proved.
 | `status` | **Read this first.** What the phase proved: see the next table |
 | `status_code` | The solver's own code: `0` for a proof, `1` for a stop at the time limit |
 | `message` | The verbatim SciPy/HiGHS message; when a refined schedule was not used, the reason comes before it |
-| `achieved_relative_mip_gap` | How far from the optimum the schedule can still be. `0.0` means proved optimal, `null` that the solver gave no bound |
+| `achieved_relative_mip_gap` | How far from the optimum the schedule can still be, in what the phase minimizes. For the refinement that is throughput plus a hundredth of the curtailed energy. `0.0` means proved optimal, `null` that the solver gave no bound |
 | `objective_value` | Always that of the schedule in the result. Economic: negative operating value. Refinement: MWh throughput |
 
 | `status` | Meaning | What you have |

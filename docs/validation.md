@@ -13,6 +13,7 @@ The test suite verifies analytical outcomes, input failure paths, post-solve phy
 | Grid arbitrage | with unit efficiencies, 1 MWh bought at EUR 10/MWh and sold at EUR 100/MWh produces EUR 90 |
 | Terminal SOC | initial stored energy cannot be sold unless an energy source restores the terminal target |
 | Negative prices | PV may curtail instead of accepting negative export value |
+| Prices of zero | PV exports up to the grid limit; the rest is curtailed, and the battery is not used only to save it |
 | 30-minute intervals | 1,000 kW changes energy by 500 kWh before efficiency adjustments |
 | NPV | `[-100, 60, 60]` at 10% reconciles to the direct discounted-cash-flow equation |
 | IRR | `[-100, 60, 60]` reconciles to the positive quadratic root; multiple-sign-change cash flows return no IRR |
