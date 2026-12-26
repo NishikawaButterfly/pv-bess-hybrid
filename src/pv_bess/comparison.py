@@ -17,7 +17,7 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from pv_bess.io import _publish_text_pair
+from pv_bess.io import _publish_text_pair, published_figures
 from pv_bess.run_files import (
     DISPATCH_FIGURES,
     FINANCIAL_FIGURES,
@@ -182,7 +182,7 @@ def compare_runs(directories: Sequence[str | Path]) -> dict[str, Any]:
                 "unit": unit,
                 "values": values,
                 "change_from_the_first": [
-                    None if value is None or first is None else value - first
+                    None if value is None or first is None else published_figures(value - first)
                     for value in values[1:]
                 ],
             }
