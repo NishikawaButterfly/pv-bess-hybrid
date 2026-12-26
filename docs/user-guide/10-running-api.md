@@ -20,7 +20,7 @@ error: the API dependencies are not installed; install the 'api' extra
 ```
 
 The default host is `127.0.0.1`, which is the right default. This is a single-process
-server with no authentication, no rate limiting, and no request quota — see
+server with no authentication and no quota for each client — see
 [the deployment note](#what-this-server-is-not) below.
 
 ## GET /health
@@ -99,6 +99,8 @@ The split between 400 and 422 is meaningful and worth using.
 | 422 | Rejected by the financial layer | `financial evaluation requires terminal SOC to equal initial SOC; ...` |
 | 422 | Found after the solve | `the fade parameters drive the year-2 capacity fraction to 0.6715, below the validated minimum_capacity_fraction of 0.8; ...` |
 | 413 | Upload beyond the size limits | `time_series exceeds the 25000000-byte limit` |
+| 413 | Horizon beyond the limit of this server | `the time series has 24 intervals and this server accepts 23; ...` |
+| 503 | The server is at its limit of runs | `too many runs are in progress; try again in a moment` |
 | 500 | Unhandled error, detail suppressed | `{"detail": "internal server error"}` |
 
 All the above except 500 were exercised directly; the messages are verbatim.
@@ -143,12 +145,27 @@ The dispatch request timed out after 180 seconds.
 That is a client-side timeout, not a server one. The solve continues on the server until
 its own limit expires.
 
+## Limits of the server
+
+A run takes a processor for as long as the solve lasts, and it can take much memory. Two
+environment variables bound what a server takes on. It reads them when it starts.
+
+| Variable | Default | What it bounds |
+| --- | ---: | --- |
+| `PV_BESS_MAX_CONCURRENT_RUNS` | 1 | Runs at the same time. One more gets a 503 with a `Retry-After` header, and is not queued |
+| `PV_BESS_MAX_INTERVALS` | 100,000 | Intervals of one run. A longer one gets a 413 before the solve |
+
+The page and `/health` still answer during a run. To choose the limits, compare the memory
+of the machine with [what a run takes](../benchmarks.md#memory), times the number of runs.
+The configuration of the live explorer, `fly.toml`, allows 8,784 intervals: a leap year of
+hours.
+
 ## What this server is not
 
 Run it on localhost or on a trusted network. It has no authentication, no authorisation,
-no rate limiting, no request logging, and no protection against a single expensive request
-occupying the process — a MILP solve is CPU-bound and the server is single-process, so one
-large scenario blocks everything else.
+no encryption, and no quota for each client: whoever sends one run after another keeps the
+others waiting. Its log has a line for each request with the address, the path and the
+status, and nothing of the files.
 
 The [architecture](../architecture.md) document is explicit that the HTTP layer is a
 transport for local and trusted use, not a hosted service. Treat the public demonstration

@@ -58,6 +58,13 @@ noted.
 | `annual_benefit_degradation_fraction must be in [0, 1)` | Percentage instead of fraction | `0.02`, not `2` |
 | `calendar_fade_fraction_per_year must be in [0, 1)` | Out of range | Use a fraction |
 
+## Limits of the server
+
+| Message | Status | Cause | Fix |
+| --- | ---: | --- | --- |
+| `too many runs are in progress; try again in a moment` | 503 | The server is at its limit of runs | Send it again later, or raise `PV_BESS_MAX_CONCURRENT_RUNS` on your own server |
+| `the time series has N intervals and this server accepts M; ...` | 413 | A horizon above `PV_BESS_MAX_INTERVALS` | Use the command line, or raise the limit on your own server |
+
 ## After the solve
 
 | Message | Status | Cause | Fix |

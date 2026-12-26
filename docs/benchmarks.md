@@ -44,7 +44,25 @@ There are three cases:
 
 Version 0.1.0 used integer solves alone. On this computer it took 191 seconds for the year at best, and a repeat of the same run found no schedule in the second phase in 1,200 seconds.
 
+## Memory
+
+| Intervals | Case | Peak memory of the process |
+| ---: | --- | ---: |
+| 744 | PV only | 100 MiB |
+| 744 | Paid to burn | 150 MiB |
+| 2,190 | Paid to burn | 230 MiB |
+| 4,380 | Paid to burn | 367 MiB |
+| 8,760 | PV only | 194 MiB |
+| 8,760 | Grid charging | 224 MiB |
+| 8,760 | Paid to burn | 1,066 MiB |
+| 35,040 | PV only | 496 MiB |
+| 35,040 | Paid to burn | 1,456 MiB |
+
+Each row is a process of its own, on Linux with one processor and Python 3.13.18. The versions of the libraries are those below. An integer solve takes far more than a linear one. How much depends on how far its search gets in the time limit, so another computer gives another figure.
+
 ## Environment
+
+The table of results comes from this computer:
 
 | Component | Value |
 | --- | --- |
@@ -70,7 +88,10 @@ The committed large fixture is the 744-hour month in `sample-data/monthly/`. CI 
 ```bash
 python tools/benchmark_dispatch.py
 python tools/benchmark_dispatch.py --hours 8760 --quarter-hours
+taskset -c 0 python tools/benchmark_dispatch.py --hours 8760 --case "Paid to burn"
 ```
+
+The last command measures the memory of one case, on Linux.
 
 Committed monthly fixture (hashes are also asserted by the test suite):
 
