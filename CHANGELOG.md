@@ -20,6 +20,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - `dispatch.csv` has one column more, `import_fee_eur`, before `degradation_cost_eur`. `pv-bess compare` and `pv-bess export-xlsx` still read the runs of 0.2.0, with a fee of zero.
 
+- the figures of a result have six decimals in the files and in the answer of the API, and a zero has no minus sign. They had all the digits that the arithmetic left, such as `4000.0000000000055`, and another computer could have others. The inputs that the files repeat keep every digit.
+
 - `optimize_dispatch` refuses a terminal SOC that no schedule can reach without a solve, and says how much energy it needs and which limit is in the way. Every such scenario had the same message from the solver. When the solver itself fails on inputs of extreme sizes, the message says that the scenario has a schedule.
 
 ### Fixed

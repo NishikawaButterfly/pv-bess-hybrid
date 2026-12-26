@@ -76,7 +76,7 @@ Three costs come with the flag. On Windows without long-path support, a schedule
 
 ## Worked example
 
-The bundled spec above against the bundled 24-hour sample produces eleven runs. Values are rounded here for reading; the artifacts hold full precision.
+The bundled spec above against the bundled 24-hour sample produces eleven runs. Values are rounded here for reading; the artifacts have six decimals.
 
 | Run | Market value (EUR) | NPV (EUR) | IRR | LCOS (EUR/MWh) | CAPEX (EUR) |
 | --- | ---: | ---: | ---: | ---: | ---: |

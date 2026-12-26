@@ -98,4 +98,6 @@ A warning never changes a calculated value, never changes either provenance hash
 
 Finite numeric values are also bounded for conditioning: power at 1 billion kW, stored energy at 1 trillion kWh, absolute price/degradation cost at EUR 1 million/MWh, monetary inputs at EUR 1 quadrillion, project life at 100 years, cycles at 100,000 a year, and annualization at 1 million. These are safety ceilings, not statements about realistic project scale.
 
+The figures of a result are rounded to six decimals, and a zero has no sign. The inputs that the files repeat, and the figures of the `solver` block, keep every digit.
+
 The CLI does not silently overwrite `summary.json` or `dispatch.csv`. Both artifacts include the dispatch and complete-analysis SHA-256 values, are fully staged before publication, and restore the prior pair if a replace operation fails. Fixed-path replacement of multiple files is not guaranteed to survive a process or host crash atomically; consumers must compare the embedded hashes before accepting a pair.

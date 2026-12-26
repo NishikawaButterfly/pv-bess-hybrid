@@ -66,8 +66,7 @@ at the cost of a larger problem.
 
 To show that resolution alone changes nothing when the profile does not, the guide's
 sample day was re-expressed at 30-minute resolution by repeating each hourly
-value twice — 48 intervals describing exactly the same day. The results are the same
-within floating-point noise:
+value twice — 48 intervals describing exactly the same day. The results are the same:
 
 | Figure | 60-minute intervals | 30-minute intervals |
 | --- | ---: | ---: |
@@ -75,12 +74,10 @@ within floating-point noise:
 | PV energy | 40.2 MWh | 40.2 MWh |
 | Incremental operating value | EUR 764.525 | EUR 764.525 |
 | Equivalent full cycles | 0.45 | 0.45 |
-| NPV | EUR -3,467,411.4317739154 | EUR -3,467,411.4317739145 |
+| NPV | EUR -3,467,411.431774 | EUR -3,467,411.431774 |
 
-The NPV agreement to the ninth significant figure, with a difference only in the last two
-digits, is the expected signature of the same calculation performed over a different
-number of terms. A real half-hourly series would *not* reproduce its hourly aggregate,
-because the intra-hour shape is exactly the information hourly data has lost.
+A real half-hourly series would *not* reproduce its hourly aggregate, because the intra-hour
+shape is exactly the information hourly data has lost.
 
 Note also that the two runs have **different input hashes**: they are different scenarios
 that happen to describe the same day. Resolution is part of a run's identity.

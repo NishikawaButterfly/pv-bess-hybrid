@@ -82,7 +82,7 @@ time with a schedule to return. Read it before you read `npv_eur`.
 
 Verified against the sample: the API returns dispatch hash
 `cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7` and NPV
-EUR -3,818,737.07961859 — identical to the CLI, as it must be, since it is the same code.
+EUR -3,818,737.079619 — identical to the CLI, as it must be, since it is the same code.
 The request completed in 0.15 seconds and returned about 13 kB for 24 intervals.
 
 ## Status codes

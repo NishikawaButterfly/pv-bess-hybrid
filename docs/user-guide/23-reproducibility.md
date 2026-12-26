@@ -50,8 +50,10 @@ optimal vertex when several are tied.
 **NumPy and its BLAS.** `summary.json` and `sensitivity.json` have `numpy_version`,
 `numpy_blas_name`, and `numpy_blas_version` in their `solver` block. The BLAS is the library
 that NumPy was built with for its products. It can change with a patch release of NumPy, and
-another BLAS can add the same numbers in another order, which moves the last digits. The three
-values are what `numpy.show_config()` reports, and `null` where it does not say.
+another BLAS can add the same numbers in another order, which moves the last digits. The
+figures of a result have [six decimals](12-reading-the-schedule.md#six-decimals), so such a
+difference reaches the files only where it changes a rounding. The three values are what
+`numpy.show_config()` reports, and `null` where it does not say.
 
 **The model version.** `dispatch-milp-1.2` identifies the formulation. Since `1.1` there can be a
 fee on energy from the grid and a limit on the cycles of the battery; without them, the problem
