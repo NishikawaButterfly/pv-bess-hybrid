@@ -22,7 +22,7 @@ Seeded random scenarios assert energy allocation, SOC bounds, terminal SOC, grid
 
 ## Public sample anchor
 
-With SciPy 1.15.2 and its bundled HiGHS 1.8.0, the committed sample produces:
+The committed sample produces:
 
 | Evidence | Expected value |
 | --- | ---: |
@@ -37,6 +37,12 @@ With SciPy 1.15.2 and its bundled HiGHS 1.8.0, the committed sample produces:
 | LCOS | EUR 265.97/MWh |
 
 The negative sample NPV is intentional evidence that the software reports the configured assumptions instead of forcing a favorable investment conclusion. The fixture is synthetic and its 365x annualization is only a calculation demonstration.
+
+These figures were first published with SciPy 1.15.2 and HiGHS 1.8.0. SciPy 1.18.1 and HiGHS 1.12.0 give the same.
+
+## The files themselves
+
+`tests/golden/` has the files that the command line writes for the bundled samples: the run of the day and the summary of the month, the bundled sensitivity, and the comparison of the two runs. The suite writes them again and requires the same bytes, on Linux and on Windows. The moment of the run, the versions of the libraries, and what the solver says of its own phases are left out. A change that is meant to alter a file renews them with `python -m tests.golden_files`, so the difference can be read in the change itself.
 
 ## Monthly sample anchor
 
@@ -57,12 +63,8 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 CI additionally requires Ruff formatting/linting, strict mypy, branch coverage, package build, and runtime dependency audit.
 
-## Release evidence still required
+## What is still missing
 
-Before the first tagged alpha release:
+Nobody outside the project has reviewed the equations, the sign conventions, and the treatment of the LCOS. Every figure on this page comes from the project's own tests and calculations.
 
-1. an independent reviewer must approve equations, sign conventions, and LCOS treatment;
-2. CI must be green on Python 3.12 and 3.13;
-3. the release must include an SBOM, checksums, and notes tied to the exact commit.
-
-The previously required 8,760-interval benchmark (runtime, hardware, solver gap, versions, and input hash) is published in [benchmarks](benchmarks.md).
+Each release since 0.2.0 has a list of its dependencies, checksums, and signatures, and comes from a commit whose CI passed on Python 3.12 and 3.13: see [releases](releases.md). A run of 8,760 intervals, with its hardware, times, gap, and versions, is in [benchmarks](benchmarks.md).
