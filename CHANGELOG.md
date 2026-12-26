@@ -32,6 +32,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - the web page takes the earlier result away when a run starts, so a run that fails or takes long no longer leaves the figures of another file on screen under its status. After another file is chosen, a result says which files it was run with. The page is now also tested in a real browser;
 
+- a defective file is refused with a reason where it used to end in a traceback, or in a 500 from the API: JSON that is nested too deeply, a CSV field above 131,072 characters, a time outside the years 1 to 9999 in UTC, and half of a surrogate pair in a text of the scenario. Control characters in those texts, such as a line break or a tab, used to be accepted and are refused now;
+
+- the API refuses a request above 26 MB while it arrives. It used to write the whole upload to disk before it checked the size. It also reads both files in memory, so a `time_series_csv` that the server cannot use as a file name no longer ends in a 500, and no answer names a directory of the server. The `api` extra now needs FastAPI 0.164 or later;
+
 - a run could end with the error `battery charges and discharges simultaneously` although the solver had found a schedule. An integer solve takes a direction of 0.9999999 for 1, which leaves room for a flow of up to a few watts in the other direction, and the check after the solve refuses that. The flows are now solved again with the directions rounded to 0 and 1;
 
 - the web page now shows the warnings of a result, above the metric cards, and the status of both solver phases. The API had been returning the warnings, but the page did not show them;

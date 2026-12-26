@@ -96,25 +96,31 @@ The split between 400 and 422 is meaningful and worth using.
 | 422 | Well-formed file, impossible values | `charge_efficiency must be greater than zero and at most one` |
 | 422 | " | `timestamps must have a uniform interval with no gaps` |
 | 422 | " | `the current model supports EUR market and financial inputs only` |
-| 422 | No feasible dispatch | `dispatch optimization failed with status 2: The problem is infeasible. ...` |
 | 422 | Rejected by the financial layer | `financial evaluation requires terminal SOC to equal initial SOC; ...` |
-| 413 | Upload beyond the size limits | 1 MB scenario, 25 MB time series |
+| 422 | Found after the solve | `the fade parameters drive the year-2 capacity fraction to 0.6715, below the validated minimum_capacity_fraction of 0.8; ...` |
+| 413 | Upload beyond the size limits | `time_series exceeds the 25000000-byte limit` |
 | 500 | Unhandled error, detail suppressed | `{"detail": "internal server error"}` |
 
-All the above except 413 and 500 were exercised directly; the messages are verbatim.
+All the above except 500 were exercised directly; the messages are verbatim.
+
+A request above 26 MB, which is more than both files can have together, is refused while it
+arrives. That answer is the plain text `Content Too Large` and not JSON.
 
 The practical reading: **400 means fix the file, 422 means fix the project.** A 400 is a
 schema or syntax problem. A 422 means the software understood you perfectly and what you
 described cannot be done — an impossible parameter, a contradictory scenario, or a battery
 that cannot meet its terminal target.
 
-Note that a 422 costs a full solve when the cause is infeasibility, because the solver has
-to prove it. On a large scenario that is not a cheap error.
+Most errors are found before the solve. Two kinds are not: the solver finds no schedule in
+its time limit, or the battery fades below its minimum capacity because of how much the
+schedule cycles it. On a large scenario those are not cheap errors.
 
 ## No persistence
 
-Nothing is stored. The uploads are staged in a temporary directory, the results are written
-to a temporary directory, the payload is returned, and all of it is deleted. There is no
+Nothing is stored. The uploads are read in memory, and one above 1 MB is kept in a temporary
+file while it arrives. The results are written to a temporary directory, the payload is
+returned, and all of it is deleted. The name in `time_series_csv` has to follow the same
+rules as for the CLI, but no file of that name is read or written. There is no
 run history, no job queue, no way to retrieve a previous result, and no artifact on disk.
 
 If you need durable evidence, use the CLI, or save the JSON response yourself. The response
