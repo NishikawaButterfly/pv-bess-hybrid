@@ -78,6 +78,10 @@ noted.
 | `refusing to overwrite summary.json, dispatch.csv; pass --force to replace them` | — | Output directory already used | Use a new directory, or `--force` |
 | `the output needs a directory, and ... is a file` | — | `--output`, or a directory above it, is the name of a file | Choose another path |
 | `refusing to overwrite report.xlsx; pass --force to replace it` | — | Workbook exists | As above |
+| `the results were not written: ...` | — | The system refused to write them: a file is open in another program, the disk is full, or there is no permission | Close the file that the message names, or use another `--output`, and run the command again. Earlier results are as they were |
+| `the results were not written: ...; the path has 269 characters, and Windows takes 259 by default` | — | The output directory is too deep for Windows | Use a shorter `--output` |
+| `result publication failed and rollback was incomplete; preserve hidden backup files for recovery` | — | Writing failed, and so did putting the earlier results back | They are in the output directory as hidden files that end in `.bak.tmp`. Rename them |
+| `warning: the previous ... could not be removed and is now ...` | — | The new results are in place, and an earlier one is still there under the hidden name of the message | Remove it yourself if you do not need it |
 | `time_limit_seconds must be finite and greater than zero` | — | Bad `--time-limit` | Positive number |
 | `relative_mip_gap must be in [0, 1)` | — | Bad `--mip-gap` | Value in `[0, 1)` |
 | `the API dependencies are not installed; install the 'api' extra ...` | — | Missing extra | `pip install -r requirements-api.txt` |

@@ -119,7 +119,8 @@ pair, they are not published crash-atomically. An existing `schedules/` is refus
 `--force` and replaced whole with it. One exception: a read-only file inside it that also
 has a hard link elsewhere is left alone, because its read-only attribute belongs to that
 other name too; the new output is published as usual, and the old directory, or what
-remains of it, stays beside it as a hidden `.schedules.*.backup.tmp`. A run without
+remains of it, stays beside it as a hidden `.schedules.*.bak.tmp`. A `warning:` line names
+it. A run without
 `--retain-schedules` leaves an existing `schedules/` untouched, so any files there belong
 to an earlier table. Reading one is covered in
 [chapter 21](21-sensitivity.md#reading-a-retained-schedule).
