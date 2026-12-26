@@ -144,7 +144,8 @@ Both artifacts are written together or not at all, and neither is replaced silen
 error: refusing to overwrite summary.json, dispatch.csv; pass --force to replace them
 ```
 
-Pass `--force` when you mean it. Publication is staged and rolled back as a pair on
+That is checked before anything is solved, for `sensitivity` too, so a forgotten `--force`
+costs no time. Pass it when you mean it. Publication is staged and rolled back as a pair on
 ordinary errors, but fixed-path replacement of two files is not crash-atomic — which is
 precisely why both files carry both hashes. Compare them before trusting a pair.
 

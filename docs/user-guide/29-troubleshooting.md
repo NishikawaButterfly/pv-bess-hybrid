@@ -76,6 +76,7 @@ noted.
 | `warning: the economic phase stopped at its time limit before it proved this schedule the best: ...` | 200 | A schedule was found, but not a proof | Raise `--time-limit`, or quote the gap with the figures |
 | `warning: the refinement phase ...` | 200 | The second solve ran out of time, or gave no usable schedule | The operating value stands; see [chapter 24](24-solver-status.md#a-phase-that-stops-early) before quoting cycles or LCOS |
 | `refusing to overwrite summary.json, dispatch.csv; pass --force to replace them` | — | Output directory already used | Use a new directory, or `--force` |
+| `the output needs a directory, and ... is a file` | — | `--output`, or a directory above it, is the name of a file | Choose another path |
 | `refusing to overwrite report.xlsx; pass --force to replace it` | — | Workbook exists | As above |
 | `time_limit_seconds must be finite and greater than zero` | — | Bad `--time-limit` | Positive number |
 | `relative_mip_gap must be in [0, 1)` | — | Bad `--mip-gap` | Value in `[0, 1)` |
