@@ -165,7 +165,7 @@ class DispatchSafetyTests(unittest.TestCase):
         )
         self.assert_invalid(scenario, corrupted, "global energy conservation")
 
-    def test_primary_and_refinement_solver_failures_are_explicit(self) -> None:
+    def test_a_failure_of_the_economic_phase_is_explicit(self) -> None:
         scenario = make_scenario([0, 0], [0, 0])
         failure = SimpleNamespace(
             success=False,
@@ -176,42 +176,6 @@ class DispatchSafetyTests(unittest.TestCase):
         with (
             patch.object(dispatch_module, "milp", return_value=failure),
             self.assertRaisesRegex(DispatchOptimizationError, "status 1"),
-        ):
-            optimize_dispatch(scenario)
-
-        real_milp = dispatch_module.milp
-        call_count = 0
-
-        def fail_second_phase(*args: object, **kwargs: object) -> object:
-            nonlocal call_count
-            call_count += 1
-            if call_count == 1:
-                return real_milp(*args, **kwargs)
-            return failure
-
-        with (
-            patch.object(dispatch_module, "milp", side_effect=fail_second_phase),
-            self.assertRaisesRegex(DispatchOptimizationError, "refinement failed"),
-        ):
-            optimize_dispatch(scenario)
-
-    def test_refinement_cannot_change_the_economic_solution(self) -> None:
-        scenario = make_scenario([500, 0], [50, 100])
-        real_milp = dispatch_module.milp
-        call_count = 0
-
-        def corrupt_second_phase(*args: object, **kwargs: object) -> object:
-            nonlocal call_count
-            call_count += 1
-            result = real_milp(*args, **kwargs)
-            if call_count == 2:
-                result.x = result.x.copy()
-                result.x[0] += 1
-            return result
-
-        with (
-            patch.object(dispatch_module, "milp", side_effect=corrupt_second_phase),
-            self.assertRaisesRegex(DispatchOptimizationError, "economic optimum"),
         ):
             optimize_dispatch(scenario)
 

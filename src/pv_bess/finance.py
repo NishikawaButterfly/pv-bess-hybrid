@@ -38,7 +38,8 @@ PERCENTAGE_LIKE_OPEX_ESCALATION_THRESHOLD = 0.25
 def assumption_warnings(assumptions: FinancialAssumptions) -> tuple[str, ...]:
     """Return plain-language warnings about inputs that are valid but probably mistyped.
 
-    This is the single place warnings are produced. It is deliberately not part
+    This is the single place where warnings about assumptions are produced; those
+    about the solve come with the dispatch. It is deliberately not part
     of :func:`net_present_value`, which :func:`internal_rate_of_return` evaluates
     at rates well above the threshold while bisecting, and not part of
     :class:`~pv_bess.models.FinancialAssumptions` validation, which can only
@@ -325,5 +326,5 @@ def evaluate_financials(
         discounted_payback_years=discounted_payback_years,
         lcos_eur_per_mwh=lcos_eur_per_mwh,
         capacity_fade=capacity_fade,
-        warnings=assumption_warnings(assumptions),
+        warnings=(*dispatch.warnings, *assumption_warnings(assumptions)),
     )

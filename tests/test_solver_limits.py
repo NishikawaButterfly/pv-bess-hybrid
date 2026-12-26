@@ -33,11 +33,11 @@ REAL_MILP = dispatch_module.milp
 Solve = Callable[..., Any]
 
 
-def stopped(x: Any = None, mip_gap: float | None = None) -> SimpleNamespace:
-    """Return what SciPy gives for a solve that stopped at its time limit."""
+def stopped(x: Any, bound: float | None) -> SimpleNamespace:
+    """Return what SciPy gives for a solve that stopped at its limit with a schedule."""
 
     return SimpleNamespace(
-        success=False, status=1, message=TIME_LIMIT_MESSAGE, x=x, fun=None, mip_gap=mip_gap
+        success=False, status=1, message=TIME_LIMIT_MESSAGE, x=x, mip_dual_bound=bound
     )
 
 
@@ -72,12 +72,15 @@ def battery_use(result: DispatchResult) -> float:
 
 
 class RefinementTests(unittest.TestCase):
-    """The economic schedule meets every constraint of the refinement, so it can stand in."""
+    """The economic schedule meets every constraint of the refinement, so it can stand in.
+
+    The battery has no losses and no degradation cost. In these half hours its best use is
+    to charge 0.25 MWh at EUR 50 and sell it at EUR 100, which takes 0.5 MWh in and out.
+    Any further cycle at EUR 50 is free, so other schedules have the same value.
+    """
 
     def setUp(self) -> None:
-        # Without a loss or a degradation cost, cycling at a flat price is free: many
-        # schedules have the same value, and only the refinement asks for the idle one.
-        plain = make_scenario([500, 500, 500, 500], [50, 50, 50, 50])
+        plain = make_scenario([500, 500, 500, 500], [50, 100, 50, 50], interval_hours=0.5)
         self.scenario = replace(
             plain,
             battery=replace(plain.battery, degradation_cost_eur_per_mwh_dc_discharged=0.0),
@@ -100,48 +103,93 @@ class RefinementTests(unittest.TestCase):
         ).x
         return solution
 
+    def assert_economic_value(self, result: DispatchResult) -> None:
+        self.assertEqual(result.economic_phase.status, "optimal")
+        self.assertAlmostEqual(result.summary.operating_value_eur, 75.0, places=6)
+
+    def test_two_proven_phases_return_the_least_throughput(self) -> None:
+        with phases(economic=partial(self.economic, -1)):
+            result = optimize_dispatch(self.scenario)
+
+        self.assert_economic_value(result)
+        self.assertEqual(result.refinement_phase.status, "optimal")
+        self.assertAlmostEqual(battery_use(result), 0.5)
+        self.assertEqual(result.warnings, ())
+
     def test_a_refinement_out_of_time_returns_the_economic_schedule(self) -> None:
         with phases(economic=partial(self.economic, -1), refinement=out_of_time):
             result = optimize_dispatch(self.scenario)
 
-        self.assertEqual(result.economic_phase.status, "optimal")
+        self.assert_economic_value(result)
         self.assertEqual(result.refinement_phase.status, "no_solution")
         self.assertEqual(result.refinement_phase.status_code, 1)
         self.assertIn("Time limit reached", result.refinement_phase.message)
         self.assertIsNone(result.refinement_phase.achieved_relative_mip_gap)
-        self.assertAlmostEqual(result.summary.operating_value_eur, 100.0, places=7)
-        self.assertGreater(battery_use(result), 0)
         self.assertEqual(len(result.warnings), 1)
+        self.assertIn("the refinement phase stopped at its time limit", result.warnings[0])
+        self.assertIn("battery throughput was not minimized", result.warnings[0])
 
     def test_the_throughput_that_it_reports_is_that_of_the_schedule_it_returns(self) -> None:
         with phases(economic=partial(self.economic, -1), refinement=out_of_time):
             result = optimize_dispatch(self.scenario)
 
+        self.assertGreater(battery_use(result), 0.75)
         self.assertAlmostEqual(result.refinement_phase.objective_value, battery_use(result))
 
     def test_a_schedule_found_in_time_is_used_if_it_needs_less_throughput(self) -> None:
         def better(**kwargs: Any) -> Any:
-            return stopped(REAL_MILP(**kwargs).x, mip_gap=0.25)
+            return stopped(REAL_MILP(**kwargs).x, bound=0.375)
 
         with phases(economic=partial(self.economic, -1), refinement=better):
             result = optimize_dispatch(self.scenario)
 
+        self.assert_economic_value(result)
         self.assertEqual(result.refinement_phase.status, "feasible")
-        self.assertEqual(result.refinement_phase.achieved_relative_mip_gap, 0.25)
-        self.assertEqual(result.refinement_phase.objective_value, 0)
-        self.assertEqual(battery_use(result), 0)
-        self.assertEqual(len(result.warnings), 1)
+        self.assertAlmostEqual(battery_use(result), 0.5)
+        self.assertAlmostEqual(result.refinement_phase.objective_value, 0.5)
+        self.assertAlmostEqual(result.refinement_phase.achieved_relative_mip_gap or 0, 0.25)
+        self.assertIn("with up to 25% less", result.warnings[0])
 
     def test_a_schedule_found_in_time_is_left_out_if_it_needs_more_throughput(self) -> None:
         def worse(**kwargs: Any) -> Any:
-            return stopped(REAL_MILP(**{**kwargs, "c": -kwargs["c"]}).x, mip_gap=0.25)
+            return stopped(REAL_MILP(**{**kwargs, "c": -kwargs["c"]}).x, bound=0.375)
 
         with phases(economic=partial(self.economic, 1), refinement=worse):
             result = optimize_dispatch(self.scenario)
 
-        self.assertEqual(result.refinement_phase.status, "no_solution")
-        self.assertIsNone(result.refinement_phase.achieved_relative_mip_gap)
-        self.assertEqual(battery_use(result), 0)
+        # The bound that the solver reached holds for the schedule that is returned.
+        self.assertEqual(result.refinement_phase.status, "feasible")
+        self.assertAlmostEqual(battery_use(result), 0.5)
+        self.assertAlmostEqual(result.refinement_phase.objective_value, 0.5)
+        self.assertAlmostEqual(result.refinement_phase.achieved_relative_mip_gap or 0, 0.25)
+
+    def test_a_refinement_that_stops_without_a_bound_gives_no_gap(self) -> None:
+        for bound in (None, float("-inf")):
+            with self.subTest(bound=bound):
+
+                def unbounded(_bound: float | None = bound, **kwargs: Any) -> Any:
+                    return stopped(REAL_MILP(**kwargs).x, bound=_bound)
+
+                with phases(refinement=unbounded):
+                    result = optimize_dispatch(self.scenario)
+
+                self.assertEqual(result.refinement_phase.status, "feasible")
+                self.assertIsNone(result.refinement_phase.achieved_relative_mip_gap)
+                self.assertNotIn("%", result.warnings[0])
+
+    def test_an_idle_battery_has_no_gap_left_when_the_bound_is_zero_too(self) -> None:
+        def idle(**kwargs: Any) -> Any:
+            return stopped(REAL_MILP(**kwargs).x, bound=0.0)
+
+        flat = make_scenario([500, 500], [50, 50])
+        with phases(refinement=idle):
+            result = optimize_dispatch(flat)
+
+        # A bound that the schedule meets is a proof, whatever stopped the solver.
+        self.assertEqual(result.refinement_phase.objective_value, 0.0)
+        self.assertEqual(result.refinement_phase.achieved_relative_mip_gap, 0.0)
+        self.assertEqual(result.refinement_phase.status, "optimal")
+        self.assertEqual(result.warnings, ())
 
     def test_a_schedule_that_changes_the_value_is_left_out(self) -> None:
         def drifted(**kwargs: Any) -> Any:
@@ -153,9 +201,25 @@ class RefinementTests(unittest.TestCase):
         with phases(refinement=drifted):
             result = optimize_dispatch(self.scenario)
 
+        self.assert_economic_value(result)
         self.assertEqual(result.refinement_phase.status, "no_solution")
-        self.assertAlmostEqual(result.summary.operating_value_eur, 100.0, places=7)
-        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("moved the economic value by EUR 0.025", result.refinement_phase.message)
+        self.assertIn("Optimization terminated successfully", result.refinement_phase.message)
+        self.assertIn("gave no schedule that could be used", result.warnings[0])
+
+    def test_a_schedule_that_comes_with_a_solver_failure_is_left_out(self) -> None:
+        def broken(**kwargs: Any) -> Any:
+            solution = REAL_MILP(**kwargs)
+            solution.success, solution.status, solution.message = False, 4, "HiGHS gave up"
+            return solution
+
+        with phases(economic=partial(self.economic, -1), refinement=broken):
+            result = optimize_dispatch(self.scenario)
+
+        self.assert_economic_value(result)
+        self.assertEqual(result.refinement_phase.status, "no_solution")
+        self.assertGreater(battery_use(result), 0.75)
+        self.assertIn("HiGHS gave up", result.warnings[0])
 
 
 class EconomicPhaseTests(unittest.TestCase):
@@ -191,7 +255,7 @@ class EconomicPhaseTests(unittest.TestCase):
             result = optimize_dispatch(make_scenario([2_000, 0], [1, 100]))
 
         self.assertIsNone(result.economic_phase.achieved_relative_mip_gap)
-        self.assertNotIn("inf", result.warnings[0])
+        self.assertIn("the solver gave no bound", result.warnings[0])
 
     def test_no_schedule_at_all_is_still_an_error(self) -> None:
         with (

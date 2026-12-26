@@ -91,7 +91,7 @@ class ValidateRunnabilityTests(unittest.TestCase):
     def test_validate_names_what_it_cannot_prove(self) -> None:
         always = [
             "solver resource limits: the optimizer may stop at its per-phase time limit "
-            "without producing a dispatch",
+            "without producing a dispatch, or with one that it has not proved optimal",
             "solver numerical failure: the optimizer may fail numerically or miss its tolerances",
             "returned-solution validation: every dispatch is re-checked against the "
             "model's invariants after the solve and refused if it violates them",
