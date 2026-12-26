@@ -10,7 +10,6 @@ and column widths. Charts and semantic colors are deliberately absent.
 
 from __future__ import annotations
 
-import csv
 import os
 import tempfile
 from collections.abc import Sequence
@@ -24,11 +23,14 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from openpyxl.utils.exceptions import IllegalCharacterError
 
-from pv_bess.io import _MAX_INTERVALS, ScenarioFileError, _json_value, _read_bounded_text
+from pv_bess.run_files import (
+    DISPATCH_FIGURES,
+    FINANCIAL_FIGURES,
+    ResultsFileError,
+    load_run_directory,
+)
 
 _CREATOR = "pv-bess-hybrid"
-_MAX_SUMMARY_BYTES = 5_000_000
-_MAX_DISPATCH_BYTES = 100_000_000
 
 _EUR_FORMAT = "#,##0.00"
 _ENERGY_FORMAT = "0.000"
@@ -57,100 +59,15 @@ _DISPATCH_COLUMNS: tuple[tuple[str, str, str | None], ...] = (
     ("net_operating_value_eur", "Net operating value (EUR)", _EUR_FORMAT),
 )
 
-_DISPATCH_CSV_COLUMNS: tuple[str, ...] = (
-    "dispatch_input_sha256",
-    "analysis_input_sha256",
-    *(field for field, _, _ in _DISPATCH_COLUMNS),
-)
-
-_DISPATCH_KPI_ROWS: tuple[tuple[str, str, str, str], ...] = (
-    ("pv_energy_mwh", "PV energy", "MWh", _ENERGY_FORMAT),
-    ("export_energy_mwh", "Export energy", "MWh", _ENERGY_FORMAT),
-    ("grid_charge_energy_mwh", "Grid charge energy", "MWh", _ENERGY_FORMAT),
-    ("battery_discharge_energy_mwh", "Battery discharge energy", "MWh", _ENERGY_FORMAT),
-    ("curtailed_energy_mwh", "Curtailed energy", "MWh", _ENERGY_FORMAT),
-    ("baseline_export_energy_mwh", "Baseline export energy", "MWh", _ENERGY_FORMAT),
-    ("baseline_curtailed_energy_mwh", "Baseline curtailed energy", "MWh", _ENERGY_FORMAT),
-    ("market_value_eur", "Market value", "EUR", _EUR_FORMAT),
-    ("degradation_cost_eur", "Degradation cost", "EUR", _EUR_FORMAT),
-    ("operating_value_eur", "Operating value", "EUR", _EUR_FORMAT),
-    ("baseline_market_value_eur", "Baseline market value", "EUR", _EUR_FORMAT),
-    ("incremental_operating_value_eur", "Incremental operating value", "EUR", _EUR_FORMAT),
-    ("equivalent_full_cycles", "Equivalent full cycles", "cycles", _SCALAR_FORMAT),
-    ("curtailment_reduction_fraction", "Curtailment reduction", "fraction", _FRACTION_FORMAT),
-    ("ending_soc_kwh", "Ending SOC", "kWh DC", _POWER_FORMAT),
-)
-
-_FINANCIAL_KPI_ROWS: tuple[tuple[str, str, str, str], ...] = (
-    ("npv_eur", "Net present value", "EUR", _EUR_FORMAT),
-    ("irr_fraction", "Internal rate of return", "fraction", _FRACTION_FORMAT),
-    ("simple_payback_years", "Simple payback", "years", _SCALAR_FORMAT),
-    ("discounted_payback_years", "Discounted payback", "years", _SCALAR_FORMAT),
-    ("lcos_eur_per_mwh", "Levelized cost of storage", "EUR/MWh", _EUR_FORMAT),
-)
-
-
-class ResultsFileError(ValueError):
-    """Raised when a run directory is unreadable, malformed, or inconsistent."""
-
-
-def _read_results_text(path: Path, maximum_bytes: int) -> str:
-    try:
-        return _read_bounded_text(path, maximum_bytes)
-    except ScenarioFileError as exc:
-        raise ResultsFileError(str(exc)) from exc
-
-
-def load_run_directory(directory: str | Path) -> tuple[dict[str, Any], list[dict[str, str]]]:
-    """Load and cross-check the ``summary.json``/``dispatch.csv`` pair of one run."""
-
-    run_directory = Path(directory).resolve()
-    summary_text = _read_results_text(run_directory / "summary.json", _MAX_SUMMARY_BYTES)
-    try:
-        summary = _json_value(summary_text)
-    except ValueError as exc:
-        raise ResultsFileError(f"invalid summary JSON: {exc}") from exc
-    if not isinstance(summary, dict):
-        raise ResultsFileError("summary.json must contain a JSON object")
-    try:
-        dispatch_hash = summary["dispatch_input_sha256"]
-        analysis_hash = summary["analysis_input_sha256"]
-    except KeyError as exc:
-        raise ResultsFileError(f"summary.json is missing required key {exc}") from exc
-
-    dispatch_text = _read_results_text(run_directory / "dispatch.csv", _MAX_DISPATCH_BYTES)
-    try:
-        rows = _dispatch_rows(dispatch_text, dispatch_hash, analysis_hash)
-    except csv.Error as exc:
-        raise ResultsFileError(f"invalid dispatch.csv: {exc}") from exc
-    return summary, rows
-
-
-def _dispatch_rows(text: str, dispatch_hash: Any, analysis_hash: Any) -> list[dict[str, str]]:
-    reader = csv.DictReader(text.splitlines())
-    if reader.fieldnames is None or tuple(reader.fieldnames) != _DISPATCH_CSV_COLUMNS:
-        raise ResultsFileError(
-            "dispatch.csv header must be exactly: " + ",".join(_DISPATCH_CSV_COLUMNS)
-        )
-
-    rows: list[dict[str, str]] = []
-    for line_number, row in enumerate(reader, start=2):
-        if len(rows) >= _MAX_INTERVALS:
-            raise ResultsFileError(f"dispatch.csv exceeds the {_MAX_INTERVALS}-row limit")
-        if None in row or None in row.values():
-            raise ResultsFileError(f"invalid dispatch.csv row {line_number}: field count mismatch")
-        if row["dispatch_input_sha256"] != dispatch_hash:
-            raise ResultsFileError(
-                f"dispatch.csv row {line_number} does not match the summary.json provenance hashes"
-            )
-        if row["analysis_input_sha256"] != analysis_hash:
-            raise ResultsFileError(
-                f"dispatch.csv row {line_number} does not match the summary.json provenance hashes"
-            )
-        rows.append(row)
-    if not rows:
-        raise ResultsFileError("dispatch.csv contains no interval rows")
-    return rows
+_FORMAT_OF_UNIT = {
+    "MWh": _ENERGY_FORMAT,
+    "EUR": _EUR_FORMAT,
+    "EUR/MWh": _EUR_FORMAT,
+    "kWh DC": _POWER_FORMAT,
+    "cycles": _SCALAR_FORMAT,
+    "years": _SCALAR_FORMAT,
+    "fraction": _FRACTION_FORMAT,
+}
 
 
 def _write_text(cell: Any, text: str) -> None:
@@ -262,13 +179,13 @@ def _populate_summary_sheet(sheet: Any, summary: dict[str, Any]) -> None:
 
     dispatch_summary = summary["dispatch_summary"]
     writer.section("Dispatch KPIs")
-    for key, label, unit, number_format in _DISPATCH_KPI_ROWS:
-        writer.item(label, dispatch_summary[key], unit, number_format)
+    for key, label, unit in DISPATCH_FIGURES:
+        writer.item(label, dispatch_summary[key], unit, _FORMAT_OF_UNIT[unit])
 
     financial_summary = summary["financial_summary"]
     writer.section("Financial KPIs")
-    for key, label, unit, number_format in _FINANCIAL_KPI_ROWS:
-        writer.item(label, financial_summary[key], unit, number_format)
+    for key, label, unit in FINANCIAL_FIGURES:
+        writer.item(label, financial_summary[key], unit, _FORMAT_OF_UNIT[unit])
 
     # Present only when the run modeled multi-year capacity fade; older
     # summaries and zero-fade runs have no capacity_fade block.

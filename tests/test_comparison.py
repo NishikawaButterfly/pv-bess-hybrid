@@ -252,9 +252,13 @@ class ComparisonTests(unittest.TestCase):
                 self.base,
                 self.changed("missing", self.base, dispatch_summary=missing),
             ),
-            "list: summary.json is not a complete run summary.*inputs": (
+            "list: summary.json is not a complete run summary.*inputs must be an object": (
                 self.base,
                 self.changed("list", self.base, inputs=[1]),
+            ),
+            "nested: summary.json is not a complete run summary.*grid.export_limit_kw must": (
+                self.base,
+                self.changed("nested", self.base, inputs={"grid": {"export_limit_kw": [1]}}),
             ),
         }
         for message, runs in cases.items():
