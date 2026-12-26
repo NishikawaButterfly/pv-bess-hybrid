@@ -56,7 +56,7 @@ pv-bess = "pv_bess.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pv_bess = ["py.typed"]
+pv_bess = ["py.typed", "web/*"]
 
 [tool.coverage.run]
 branch = true

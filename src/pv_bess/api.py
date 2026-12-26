@@ -50,12 +50,12 @@ def _limit_setting(name: str, default: int) -> int:
 
 
 def _resolve_web_directory() -> Path:
-    """Installed packages lose the source tree, so allow an explicit override."""
+    """The page of the package, or another one in its place."""
 
     override = os.environ.get("PV_BESS_WEB_DIR")
     if override:
         return Path(override)
-    return Path(__file__).resolve().parents[2] / "web"
+    return Path(__file__).resolve().parent / "web"
 
 
 _WEB_DIRECTORY = _resolve_web_directory()
@@ -211,8 +211,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=500, content={"detail": "internal server error"})
 
     # Registered after the API routes, so /health, /api/v1, and /docs keep
-    # priority. Installed wheels ship without web/, and the API stays complete
-    # without it.
+    # priority. The API is complete without the page.
     if _WEB_DIRECTORY.is_dir():
         application.mount("/", StaticFiles(directory=_WEB_DIRECTORY, html=True), name="web")
 
