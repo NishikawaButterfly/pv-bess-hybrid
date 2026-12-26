@@ -44,11 +44,11 @@ Validation reports 24 intervals of 1.0 h, dispatch hash
 | 07:00 | 800 | 30 | 0 | 800 | 0 | 0 | 10,960.0 | 0.000 |
 | 08:00 | 1,800 | 35 | 0 | 1,800 | 0 | 0 | 12,688.0 | 0.000 |
 | 09:00 | 3,200 | 40 | 0 | 3,200 | 0 | 0 | 15,760.0 | 0.000 |
-| 10:00 | 4,500 | 45 | 2,725 | 1,775 | 0 | 0 | 17,464.0 | 122.625 |
-| 11:00 | 5,200 | 50 | 5,000 | 200 | 0 | 0 | 17,656.0 | 250.000 |
-| 12:00 | 5,800 | 55 | 5,000 | 800 | 0 | 0 | 18,424.0 | 275.000 |
-| 13:00 | 5,600 | 50 | 5,000 | 600 | 0 | 0 | 19,000.0 | 250.000 |
-| 14:00 | 5,000 | 45 | 5,000 | 0 | 0 | 0 | 19,000.0 | 225.000 |
+| 10:00 | 4,500 | 45 | 4,500 | 0 | 0 | 0 | 15,760.0 | 202.500 |
+| 11:00 | 5,200 | 50 | 5,000 | 200 | 0 | 0 | 15,952.0 | 250.000 |
+| 12:00 | 5,800 | 55 | 5,000 | 800 | 0 | 0 | 16,720.0 | 275.000 |
+| 13:00 | 5,600 | 50 | 5,000 | 600 | 0 | 0 | 17,296.0 | 250.000 |
+| 14:00 | 5,000 | 45 | 3,225 | 1,775 | 0 | 0 | 19,000.0 | 145.125 |
 | 15:00 | 4,000 | 48 | 4,000 | 0 | 0 | 0 | 19,000.0 | 192.000 |
 | 16:00 | 2,600 | 60 | 2,600 | 0 | 0 | 0 | 19,000.0 | 156.000 |
 | 17:00 | 1,200 | 80 | 1,200 | 0 | 0 | 0 | 19,000.0 | 96.000 |
@@ -144,9 +144,9 @@ Two value streams, and it is worth separating them:
 stored and sold later. Optimised curtailment is 0 MWh against the baseline's 1.6 MWh, a
 100% reduction.
 
-**Time shifting.** 7,775 kWh of PV that the baseline would have exported in the morning at
-EUR 28–45/MWh is stored and sold at EUR 125–140/MWh instead, less round-trip losses and the
-EUR 10/MWh reserve.
+**Time shifting.** 7,775 kWh of PV that the baseline would have exported at EUR 28–45/MWh,
+most of it before 10:00, is stored and sold at EUR 125–140/MWh instead, less round-trip
+losses and the EUR 10/MWh reserve.
 
 The second is the larger stream, and it is why the morning hours sell nothing at all
 despite an open connection.

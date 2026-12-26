@@ -189,10 +189,10 @@ both files. These are the other four, from inside `results/sensitivity-schedules
 $ head -1 schedules/c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8.csv | cut -d, -f3,6,8,10,14
 timestamp,market_price_eur_per_mwh,pv_charge_kw,battery_export_kw,soc_end_kwh
 $ grep -E "T(10|14|18|20):00" schedules/c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8.csv | cut -d, -f3,6,8,10,14
-2026-06-15T10:00:00+00:00,45.0,1774.9999999999986,0.0,17464.0
-2026-06-15T14:00:00+00:00,45.0,0.0,0.0,19000.0
-2026-06-15T18:00:00+00:00,110.0,0.0,0.0,19000.0
-2026-06-15T20:00:00+00:00,125.0,0.0,3639.9999999999995,10000.0
+2026-06-15T10:00:00+00:00,45.0,0.0,0.0,15760.0
+2026-06-15T14:00:00+00:00,45.0,1774.9999999999968,0.0,18999.999999999996
+2026-06-15T18:00:00+00:00,110.0,0.0,0.0,18999.999999999996
+2026-06-15T20:00:00+00:00,125.0,0.0,3639.999999999996,10000.0
 $ grep -E "T(10|14|18|20):00" schedules/200262c3f93a4bc21986f0055cc2f6b4c20c28b9d706a690f20a9011a3dbf88e.csv | cut -d, -f3,6,8,10,14
 2026-06-15T10:00:00+00:00,45.0,1462.4999999999977,0.0,22163.999999999996
 2026-06-15T14:00:00+00:00,45.0,5000.0,0.0,28499.999999999996
@@ -200,7 +200,7 @@ $ grep -E "T(10|14|18|20):00" schedules/200262c3f93a4bc21986f0055cc2f6b4c20c28b9
 2026-06-15T20:00:00+00:00,125.0,0.0,5000.0,15000.0
 ```
 
-The files keep full float precision, so `1774.9999999999986` is 1,775 kW. Across the day:
+The files keep full float precision, so `1774.9999999999968` is 1,775 kW. Across the day:
 
 | Over the day | base | `energy_capacity_kwh*1.5` |
 | --- | ---: | ---: |
@@ -212,15 +212,15 @@ The files keep full float precision, so `1774.9999999999986` is 1,775 kW. Across
 | Degradation reserve | EUR 90.00 | EUR 135.00 |
 | Operating value | EUR 2,664.63 | EUR 2,904.29 |
 
-**Four hours carry the whole difference.** At 14:00 the base battery is already at
-19,000 kWh, its 95% ceiling, and charges nothing. The larger battery takes 5,000 kW of PV
-that would otherwise have been exported at EUR 45 (the sample does not charge from the
-grid) and ends the hour at its own ceiling of 28,500 kWh. It spends that energy in the
-evening: 2,960 kW at 18:00, when the base battery is idle, and the full 5,000 kW at 20:00,
-where the base battery gives 3,640 kW. Each ends 20:00 at the state of charge it must also
-end the day with, 10,000 kWh and 15,000 kWh. The larger battery also takes 312.5 kW less
-at 10:00. That is one more charging hour, one more discharging hour, 4.32 MWh more
-discharged, and EUR 284.66 more market value a day. The degradation reserve rises too,
+**Four hours carry the whole difference.** At 14:00 the base battery takes 1,775 kW and is
+then at 19,000 kWh, its 95% ceiling. The larger battery takes 5,000 kW and ends the hour at
+its own ceiling of 28,500 kWh. It also takes 1,462.5 kW at 10:00, when the base battery
+takes nothing. All of it is PV that would otherwise have been exported at EUR 45 (the
+sample does not charge from the grid). It spends that energy in the evening: 2,960 kW at
+18:00, when the base battery is idle, and the full 5,000 kW at 20:00, where the base
+battery gives 3,640 kW. Each ends 20:00 at the state of charge it must also end the day
+with, 10,000 kWh and 15,000 kWh. That is one more charging hour, one more discharging hour,
+4.32 MWh more discharged, and EUR 284.66 more market value a day. The degradation reserve rises too,
 from EUR 90 to 135, and the whole EUR 45 increase falls at 18:00 and 20:00, so the day's
 operating value, which is what the NPV is built on, rises by EUR 239.66.
 

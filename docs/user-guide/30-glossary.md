@@ -135,7 +135,7 @@ plus the fade parameters when non-zero.
 name, dataset metadata, battery (excluding fade), grid, and every interval. Two runs sharing
 it solved the same problem.
 
-**Model version** — `dispatch-milp-1.0`. Identifies the formulation.
+**Model version** — `dispatch-milp-1.1`. Identifies the formulation.
 
 **Schema version** — `1.0`. Identifies the scenario file format.
 

@@ -80,11 +80,11 @@ flows to one.
 | 07:00 | 800 | 30 | 0 | 800 | 0 | 0 | 10,192.0 | 10,960.0 | 0.000 | 0.000 |
 | 08:00 | 1,800 | 35 | 0 | 1,800 | 0 | 0 | 10,960.0 | 12,688.0 | 0.000 | 0.000 |
 | 09:00 | 3,200 | 40 | 0 | 3,200 | 0 | 0 | 12,688.0 | 15,760.0 | 0.000 | 0.000 |
-| 10:00 | 4,500 | 45 | 2,725 | 1,775 | 0 | 0 | 15,760.0 | 17,464.0 | 122.625 | 0.000 |
-| 11:00 | 5,200 | 50 | 5,000 | 200 | 0 | 0 | 17,464.0 | 17,656.0 | 250.000 | 0.000 |
-| 12:00 | 5,800 | 55 | 5,000 | 800 | 0 | 0 | 17,656.0 | 18,424.0 | 275.000 | 0.000 |
-| 13:00 | 5,600 | 50 | 5,000 | 600 | 0 | 0 | 18,424.0 | 19,000.0 | 250.000 | 0.000 |
-| 14:00 | 5,000 | 45 | 5,000 | 0 | 0 | 0 | 19,000.0 | 19,000.0 | 225.000 | 0.000 |
+| 10:00 | 4,500 | 45 | 4,500 | 0 | 0 | 0 | 15,760.0 | 15,760.0 | 202.500 | 0.000 |
+| 11:00 | 5,200 | 50 | 5,000 | 200 | 0 | 0 | 15,760.0 | 15,952.0 | 250.000 | 0.000 |
+| 12:00 | 5,800 | 55 | 5,000 | 800 | 0 | 0 | 15,952.0 | 16,720.0 | 275.000 | 0.000 |
+| 13:00 | 5,600 | 50 | 5,000 | 600 | 0 | 0 | 16,720.0 | 17,296.0 | 250.000 | 0.000 |
+| 14:00 | 5,000 | 45 | 3,225 | 1,775 | 0 | 0 | 17,296.0 | 19,000.0 | 145.125 | 0.000 |
 | 16:00 | 2,600 | 60 | 2,600 | 0 | 0 | 0 | 19,000.0 | 19,000.0 | 156.000 | 0.000 |
 | 18:00 | 300 | 110 | 300 | 0 | 0 | 0 | 19,000.0 | 19,000.0 | 33.000 | 0.000 |
 | 19:00 | 0 | 140 | 0 | 0 | 5,000 | 0 | 19,000.0 | 13,791.7 | 700.000 | 52.083 |
@@ -100,14 +100,16 @@ optimiser is not choosing between charging and idling — it is choosing between
 at EUR 28 and selling later at EUR 140. The foregone export revenue is the real cost of
 charging, and here it is the smallest it will be all day.
 
-**10:00 splits the flow.** 2,725 kW exported and 1,775 kW charged in the same interval.
-Charging and *exporting* are not exclusive — only charging and discharging are. The split
-is what the SOC ceiling requires: the battery has to arrive at 19,000 kWh, and no sooner.
-
 **The midday hours are export-limited.** At 11:00–13:00 PV exceeds 5,000 kW and export
 sits exactly at the limit, with the excess charged rather than curtailed. This is the
 clipping-recovery value stream, and it is why optimised curtailment is 0 MWh against the
 baseline's 1.6 MWh.
+
+**14:00 splits the flow.** 3,225 kW exported and 1,775 kW charged in the same interval.
+Charging and *exporting* are not exclusive — only charging and discharging are. The split
+is what the SOC ceiling leaves: 1,775 kW take the battery to 19,000 kWh, and it can hold no
+more. 10:00 has the same price of EUR 45, so charging there instead would be worth exactly
+as much. Between schedules that tie like this, the solver picks one.
 
 **The evening is the payoff, and it stops early.** 19:00 discharges at full 5,000 kW power
 into EUR 140/MWh; 20:00 discharges the remaining 3,640 kW to land exactly on the 10,000 kWh

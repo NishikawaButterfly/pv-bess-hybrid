@@ -50,7 +50,7 @@ degradation reserve = battery export / discharge efficiency
                       * EUR per MWh DC discharged / 1000
 ```
 
-The optimizer therefore maximizes market value less the explicit degradation reserve. A second MILP holds the operating value at the first phase's optimum and minimizes battery throughput; curtailment is only a final, negligible refinement. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective.
+The optimizer therefore maximizes market value less the explicit degradation reserve. A second MILP holds the operating value at the first phase's optimum and minimizes battery throughput plus a hundredth of the curtailed energy. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective. The curtailment term decides where the value is the same either way, which is at a price of zero: PV that the grid can take is exported instead of curtailed. At a hundredth it never pays to charge a MWh only to save it. The `objective_value` of this phase is throughput alone.
 
 The economic schedule meets every constraint of the second MILP, so it stands in when that solve gives nothing better: when it stops at its time limit, when it fails, or when its schedule moves the operating value by more than EUR 0.000001. A phase that stops at its time limit with a schedule keeps it, with the gap that the solver still had. Each phase records what it proved, and anything short of a proof is reported as a warning.
 
