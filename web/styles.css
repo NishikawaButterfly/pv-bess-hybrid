@@ -521,6 +521,31 @@ input[type="file"]::file-selector-button {
   font-size: 0.86rem;
 }
 
+.result-warnings {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid #e8c47a;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+.result-warnings h3 {
+  margin: 0;
+  color: var(--warning);
+  font-size: 0.92rem;
+}
+
+.result-warnings ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.result-warnings li {
+  margin-top: 6px;
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
