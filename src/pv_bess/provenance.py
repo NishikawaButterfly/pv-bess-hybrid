@@ -8,7 +8,25 @@ import math
 from datetime import UTC, timedelta
 from typing import Any
 
+import numpy as np
+
 from pv_bess.models import FinancialAssumptions, Scenario
+
+
+def numpy_build() -> dict[str, str | None]:
+    """The version of NumPy, and the BLAS that it was built with, as NumPy reports them.
+
+    A new wheel of NumPy can bring another BLAS without a word in its release notes, and a
+    different BLAS can move the last digits of a product.
+    """
+
+    config: Any = np.show_config(mode="dicts")
+    blas = config.get("Build Dependencies", {}).get("blas", {})
+    return {
+        "numpy_version": np.__version__,
+        "numpy_blas_name": blas.get("name"),
+        "numpy_blas_version": blas.get("version"),
+    }
 
 
 def scenario_payload(scenario: Scenario) -> dict[str, Any]:
