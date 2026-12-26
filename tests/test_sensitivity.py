@@ -924,16 +924,13 @@ class SensitivityScheduleRetentionTests(unittest.TestCase):
 
         spec = self._spec_file("price", {"market_price_level": {"multipliers": [0.8, 1.2]}})
         output = self.work / "sensitivity"
-        try:
-            with (
-                mock.patch("pv_bess.io._write_new_text", side_effect=failing),
-                redirect_stdout(StringIO()),
-                redirect_stderr(StringIO()),
-                self.assertRaisesRegex(OSError, "simulated failure while writing a schedule"),
-            ):
-                main(self._arguments(spec, output, "--retain-schedules"))
-        except SystemExit as exc:
-            self.fail(f"pv-bess sensitivity exited: {exc}")
+        with (
+            mock.patch("pv_bess.io._write_new_text", side_effect=failing),
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+            self.assertRaisesRegex(SystemExit, "simulated failure while writing a schedule"),
+        ):
+            main(self._arguments(spec, output, "--retain-schedules"))
         self.assertEqual(len(schedules_written), 2)
         # Not the table, not a partial schedules/, not even an empty one.
         self.assertEqual(sorted(output.iterdir()) if output.exists() else [], [])
@@ -962,18 +959,15 @@ class SensitivityScheduleRetentionTests(unittest.TestCase):
                 raise OSError("simulated failure while publishing schedules")
             return original_replace(source, target)
 
-        try:
-            with (
-                mock.patch.object(
-                    Path, "replace", autospec=True, side_effect=replace_once_into_schedules
-                ),
-                redirect_stdout(StringIO()),
-                redirect_stderr(StringIO()),
-                self.assertRaisesRegex(OSError, "simulated failure while publishing schedules"),
-            ):
-                main(self._arguments(second, output, "--retain-schedules", "--force"))
-        except SystemExit as exc:
-            self.fail(f"pv-bess sensitivity exited: {exc}")
+        with (
+            mock.patch.object(
+                Path, "replace", autospec=True, side_effect=replace_once_into_schedules
+            ),
+            redirect_stdout(StringIO()),
+            redirect_stderr(StringIO()),
+            self.assertRaisesRegex(SystemExit, "simulated failure while publishing schedules"),
+        ):
+            main(self._arguments(second, output, "--retain-schedules", "--force"))
         self.assertEqual(len(interrupted), 1)
         self.assertEqual(self._snapshot(output), before)
 
