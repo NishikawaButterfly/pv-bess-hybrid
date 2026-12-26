@@ -17,6 +17,7 @@ import pv_bess.dispatch as dispatch_module
 from pv_bess.dispatch import optimize_dispatch
 from pv_bess.io import load_scenario
 from pv_bess.models import DispatchResult, GridConfig, IntervalInput, Scenario
+from pv_bess.provenance import scenario_sha256
 from tests.helpers import make_scenario
 from tests.test_monthly_sample import _load_generator
 from tests.test_solver_limits import almost_whole, integer_solves
@@ -103,6 +104,8 @@ class LinearProofTests(unittest.TestCase):
             ),
         )
         self.assertEqual(len(year.intervals), 8_760)
+        benchmarks = (ROOT / "docs" / "benchmarks.md").read_text(encoding="utf-8")
+        self.assertIn(scenario_sha256(year), benchmarks)
 
         cases = {
             "PV only": (year, 436_007.370365),
