@@ -199,11 +199,25 @@ def _annual_lcos_inputs(
     return representative_cost_eur, dispatch.summary.battery_discharge_energy_mwh
 
 
-def _fade_floor_message(year: int, fraction: float, minimum_capacity_fraction: float) -> str:
+def _fade_floor_message(
+    year: int, fraction: float, minimum_capacity_fraction: float, *, without_cycling: bool = False
+) -> str:
+    """Say which year falls below the floor, or by which year at the latest.
+
+    ``without_cycling`` is for a projection of calendar fade alone when the battery has
+    cycling fade too, which only a solved schedule can tell.
+    """
+
+    cause = "calendar fade alone drives" if without_cycling else "the fade parameters drive"
+    and_earlier = (
+        "; cycling fade adds to it, so the battery falls below it in that year or earlier"
+        if without_cycling
+        else ""
+    )
     return (
-        f"the fade parameters drive the year-{year} capacity fraction to "
+        f"{cause} the year-{year} capacity fraction to "
         f"{fraction:.6g}, below the validated minimum_capacity_fraction of "
-        f"{minimum_capacity_fraction:g}; reduce the fade parameters "
+        f"{minimum_capacity_fraction:g}{and_earlier}; reduce the fade parameters "
         "or shorten project_life_years"
     )
 
@@ -237,7 +251,12 @@ def financial_precondition_errors(
             fraction = 1 - battery.calendar_fade_fraction_per_year * (year - 1)
             if fraction < battery.minimum_capacity_fraction:
                 errors.append(
-                    _fade_floor_message(year, fraction, battery.minimum_capacity_fraction)
+                    _fade_floor_message(
+                        year,
+                        fraction,
+                        battery.minimum_capacity_fraction,
+                        without_cycling=battery.cycling_fade_fraction_per_efc > 0,
+                    )
                 )
                 break
     return tuple(errors)
