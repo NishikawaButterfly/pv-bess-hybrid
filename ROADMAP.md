@@ -10,7 +10,7 @@
 - [ ] independent review of equations and financial conventions;
 - [x] CI green on Python 3.12 and 3.13, where it fails below 90% coverage with branches;
 - [x] benchmark a complete 8,760-interval scenario and publish the hardware, runtime, solver gap, and input hash (see `docs/benchmarks.md`);
-- [ ] a release with SBOM and checksums (v0.1.0 has release notes alone).
+- [x] releases with an SBOM, checksums and signed provenance, since v0.2.0 (see `docs/releases.md`).
 
 ## Scenario analysis
 
@@ -28,7 +28,8 @@
 
 - [x] an API at `/api/v1/dispatch`, and a page that shows one run;
 - [x] a health check, a container that does not run as root, and a public demonstration;
-- [ ] download of a result and comparison of runs in the page;
+- [x] download of a result from the page, and `pv-bess compare` for several of them;
+- [ ] comparison of runs in the page;
 - [ ] a written contract for `/api/v1`, and RFC 9457 errors;
 - [ ] asynchronous jobs, if measured workloads justify them;
 - [ ] accounts, storage, and deployment runbooks, before a server takes the data of real projects.

@@ -13,6 +13,9 @@ python -m pip install -r requirements.txt
 python -m pip install --no-deps -e .
 ```
 
+This installs a clone of the repository. Each release also has a package to
+[install without one](../releases.md#install-a-release).
+
 The kernel needs only NumPy and SciPy. The HTTP API and the Excel export are optional
 extras (`requirements-api.txt`, `requirements-xlsx.txt`), and neither is imported unless
 you use it.
