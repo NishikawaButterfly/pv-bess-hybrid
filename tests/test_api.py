@@ -3,13 +3,19 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
+import time
 import unittest
 import unittest.mock
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
-from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION
+from pv_bess.dispatch import optimize_dispatch
+from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION, DispatchResult, Scenario
 
 
 def _api_test_stack_available() -> bool:
@@ -272,6 +278,102 @@ class ApiTests(unittest.TestCase):
         del files["time_series"]
         response = self.client.post("/api/v1/dispatch", files=files)
         self.assertEqual(response.status_code, 422)
+
+
+@unittest.skipUnless(_API_STACK_AVAILABLE, "the optional API dependencies are not installed")
+class ServerLimitTests(unittest.TestCase):
+    """A run takes a processor and much memory, so a server bounds their number and length."""
+
+    def setUp(self) -> None:
+        sample = Path(__file__).resolve().parents[1] / "sample-data" / "scenario.json"
+        self.scenario = sample.read_bytes()
+        self.time_series = sample.with_name("hourly.csv").read_bytes()
+
+    def _client(self, **settings: str) -> Any:
+        others = {k: v for k, v in os.environ.items() if not k.startswith("PV_BESS_MAX_")}
+        with unittest.mock.patch.dict("os.environ", {**others, **settings}, clear=True):
+            return TestClient(create_app(), raise_server_exceptions=False)
+
+    def _run(self, client: Any, **files: bytes) -> Any:
+        uploads = {"scenario": self.scenario, "time_series": self.time_series, **files}
+        return client.post("/api/v1/dispatch", files=uploads)
+
+    @contextmanager
+    def _runs_in_progress(self, client: Any, number: int) -> Iterator[list[Future[Any]]]:
+        """Hold a number of runs inside the solver for as long as the block lasts."""
+
+        entered = threading.Semaphore(0)
+        leave = threading.Event()
+
+        def held(scenario: Scenario) -> DispatchResult:
+            entered.release()
+            leave.wait(10)
+            return optimize_dispatch(scenario)
+
+        with (
+            unittest.mock.patch("pv_bess.api.optimize_dispatch", held),
+            ThreadPoolExecutor(number) as pool,
+        ):
+            runs = [pool.submit(self._run, client) for _ in range(number)]
+            try:
+                for _ in runs:
+                    self.assertTrue(entered.acquire(timeout=10), "a run did not start")
+                yield runs
+            finally:
+                leave.set()
+
+    def test_a_run_above_the_limit_is_refused_until_another_has_ended(self) -> None:
+        for limit, settings in ((1, {}), (2, {"PV_BESS_MAX_CONCURRENT_RUNS": "2"})):
+            with self.subTest(limit=limit):
+                client = self._client(**settings)
+                with self._runs_in_progress(client, limit) as runs:
+                    started = time.monotonic()
+                    refused = self._run(client)
+                    self.assertLess(time.monotonic() - started, 1, "refused, and not queued")
+                    self.assertEqual(refused.status_code, 503)
+                    self.assertIn("too many runs are in progress", refused.json()["detail"])
+                    self.assertGreater(int(refused.headers["Retry-After"]), 0)
+                    self.assertEqual(client.get("/health").status_code, 200)
+
+                self.assertEqual([run.result().status_code for run in runs], [200] * limit)
+                self.assertEqual(self._run(client).status_code, 200)
+
+    def test_a_run_that_fails_leaves_its_place_to_another(self) -> None:
+        client = self._client()
+        failures: dict[int, dict[str, bytes]] = {
+            400: {"time_series": b"time,power,price\n"},
+            413: {"scenario": b"{}".ljust(1_000_001)},
+            422: {
+                "scenario": self.scenario.replace(
+                    b'"project_life_years": ', b'"project_life_years": 9'
+                )
+            },
+        }
+        for status, files in failures.items():
+            with self.subTest(status=status):
+                self.assertEqual(self._run(client, **files).status_code, status)
+                self.assertEqual(self._run(client).status_code, 200)
+
+        with unittest.mock.patch("pv_bess.api.optimize_dispatch", side_effect=RuntimeError):
+            self.assertEqual(self._run(client).status_code, 500)
+        self.assertEqual(self._run(client).status_code, 200)
+
+    def test_a_horizon_above_the_limit_is_refused_before_the_solve(self) -> None:
+        with unittest.mock.patch("pv_bess.api.optimize_dispatch") as solve:
+            refused = self._run(self._client(PV_BESS_MAX_INTERVALS="23"))
+
+        self.assertEqual(refused.status_code, 413)
+        self.assertIn("has 24 intervals and this server accepts 23", refused.json()["detail"])
+        solve.assert_not_called()
+        self.assertEqual(self._run(self._client(PV_BESS_MAX_INTERVALS="24")).status_code, 200)
+
+    def test_a_limit_has_to_be_a_whole_number_above_zero(self) -> None:
+        for name in ("PV_BESS_MAX_CONCURRENT_RUNS", "PV_BESS_MAX_INTERVALS"):
+            for value in ("0", "-1", "1.5", "many"):
+                with self.subTest(name=name, value=value), self.assertRaisesRegex(ValueError, name):
+                    self._client(**{name: value})
+            with self.subTest(name=name, value="empty, as if it were not set"):
+                self.assertEqual(self._run(self._client(**{name: ""})).status_code, 200)
 
 
 @unittest.skipUnless(_API_STACK_AVAILABLE, "the optional API dependencies are not installed")
