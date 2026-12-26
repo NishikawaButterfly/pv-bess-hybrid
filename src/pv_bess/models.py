@@ -9,7 +9,7 @@ from math import isfinite
 from typing import Any, Literal
 
 SCHEMA_VERSION = "1.0"
-MODEL_VERSION = "dispatch-milp-1.1"
+MODEL_VERSION = "dispatch-milp-1.2"
 _MAX_POWER_KW = 1_000_000_000.0
 _MAX_ENERGY_KWH = 1_000_000_000_000.0
 _MAX_ABSOLUTE_PRICE_EUR_PER_MWH = 1_000_000.0
@@ -168,6 +168,10 @@ class GridConfig:
     export_limit_kw: float
     import_limit_kw: float = 0.0
     allow_grid_charging: bool = False
+    # What each MWh from the grid costs on top of the market price: network charges, taxes,
+    # the margin of a supplier. ``None`` charges nothing, as zero does, but says that nobody
+    # has declared it.
+    import_fee_eur_per_mwh: float | None = None
 
     def __post_init__(self) -> None:
         _require_nonnegative("export_limit_kw", self.export_limit_kw)
@@ -178,6 +182,17 @@ class GridConfig:
             raise ValueError("at least one grid limit must be greater than zero")
         if self.allow_grid_charging and self.import_limit_kw == 0:
             raise ValueError("import_limit_kw must be positive when grid charging is enabled")
+        if self.import_fee_eur_per_mwh is not None:
+            _require_nonnegative("import_fee_eur_per_mwh", self.import_fee_eur_per_mwh)
+            _require_at_most(
+                "import_fee_eur_per_mwh",
+                self.import_fee_eur_per_mwh,
+                _MAX_ABSOLUTE_PRICE_EUR_PER_MWH,
+            )
+
+    @property
+    def resolved_import_fee_eur_per_mwh(self) -> float:
+        return self.import_fee_eur_per_mwh or 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +312,7 @@ class IntervalDispatch:
     soc_start_kwh: float
     soc_end_kwh: float
     market_value_eur: float
+    import_fee_eur: float
     degradation_cost_eur: float
 
     @property
@@ -305,7 +321,7 @@ class IntervalDispatch:
 
     @property
     def net_operating_value_eur(self) -> float:
-        return self.market_value_eur - self.degradation_cost_eur
+        return self.market_value_eur - self.import_fee_eur - self.degradation_cost_eur
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,6 +334,7 @@ class DispatchSummary:
     baseline_export_energy_mwh: float
     baseline_curtailed_energy_mwh: float
     market_value_eur: float
+    import_fee_eur: float
     degradation_cost_eur: float
     operating_value_eur: float
     baseline_market_value_eur: float

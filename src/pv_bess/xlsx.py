@@ -55,6 +55,7 @@ _DISPATCH_COLUMNS: tuple[tuple[str, str, str | None], ...] = (
     ("soc_start_kwh", "SOC start (kWh DC)", _POWER_FORMAT),
     ("soc_end_kwh", "SOC end (kWh DC)", _POWER_FORMAT),
     ("market_value_eur", "Market value (EUR)", _EUR_FORMAT),
+    ("import_fee_eur", "Import fee (EUR)", _EUR_FORMAT),
     ("degradation_cost_eur", "Degradation cost (EUR)", _EUR_FORMAT),
     ("net_operating_value_eur", "Net operating value (EUR)", _EUR_FORMAT),
 )

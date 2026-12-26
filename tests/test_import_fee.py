@@ -31,7 +31,9 @@ ASSUMPTIONS = FinancialAssumptions(
 )
 
 
-def buy_low_sell_high(fee: float | None, *, efficiency: tuple[float, float] = (1, 1)) -> Scenario:
+def buy_low_sell_high(
+    fee: float | None, *, efficiency: tuple[float, float] = (1, 1), hours: float = 1
+) -> Scenario:
     """An hour at EUR 10 and one at EUR 100, for a battery that can move 1 MWh between them."""
 
     grid = GridConfig(
@@ -40,7 +42,7 @@ def buy_low_sell_high(fee: float | None, *, efficiency: tuple[float, float] = (1
         allow_grid_charging=True,
         import_fee_eur_per_mwh=fee,
     )
-    scenario = make_scenario([0, 0], [10, 100], grid=grid)
+    scenario = make_scenario([0, 0], [10, 100], grid=grid, interval_hours=hours)
     charge, discharge = efficiency
     battery = replace(scenario.battery, charge_efficiency=charge, discharge_efficiency=discharge)
     return replace(scenario, battery=battery)
@@ -68,16 +70,20 @@ class ImportFeeTests(unittest.TestCase):
         )
 
     def test_the_fee_is_paid_on_each_mwh_from_the_grid(self) -> None:
-        free = optimize_dispatch(buy_low_sell_high(None))
-        charged = optimize_dispatch(buy_low_sell_high(50))
-        self.assertAlmostEqual(free.summary.operating_value_eur, 100 - 10 - 1)
-        self.assertEqual(free.summary.import_fee_eur, 0)
-        self.assertAlmostEqual(charged.summary.grid_charge_energy_mwh, 1)
-        self.assertAlmostEqual(charged.summary.market_value_eur, 100 - 10)
-        self.assertAlmostEqual(charged.summary.import_fee_eur, 50)
-        self.assertAlmostEqual(charged.summary.operating_value_eur, 100 - 10 - 50 - 1)
-        self.assertEqual([row.import_fee_eur for row in charged.intervals][1], 0)
-        self.assert_adds_up(charged)
+        for hours in (1, 0.5):
+            with self.subTest(hours=hours):
+                free = optimize_dispatch(buy_low_sell_high(None, hours=hours)).summary
+                self.assertAlmostEqual(free.operating_value_eur, hours * (100 - 10 - 1))
+                self.assertEqual(free.import_fee_eur, 0)
+
+                result = optimize_dispatch(buy_low_sell_high(50, hours=hours))
+                charged = result.summary
+                self.assertAlmostEqual(charged.grid_charge_energy_mwh, hours)
+                self.assertAlmostEqual(charged.market_value_eur, hours * (100 - 10))
+                self.assertAlmostEqual(charged.import_fee_eur, hours * 50)
+                self.assertAlmostEqual(charged.operating_value_eur, hours * (100 - 10 - 50 - 1))
+                self.assertEqual(result.intervals[1].import_fee_eur, 0)
+                self.assert_adds_up(result)
 
     def test_the_battery_stays_idle_once_the_fee_takes_the_spread(self) -> None:
         # One MWh from the grid costs 10 and the fee. It leaves 0.72 MWh to sell at 100, and a
@@ -87,6 +93,27 @@ class ImportFeeTests(unittest.TestCase):
             with self.subTest(fee=fee):
                 result = optimize_dispatch(buy_low_sell_high(fee, efficiency=(0.9, 0.8)))
                 self.assertAlmostEqual(result.summary.grid_charge_energy_mwh, energy, places=6)
+
+    def test_a_fee_lowers_the_price_at_which_losing_energy_pays(self) -> None:
+        # The battery starts and ends full. It can only give energy back and take more in again.
+        full = replace(
+            buy_low_sell_high(None).battery,
+            initial_soc_fraction=1,
+            terminal_soc_fraction=1,
+            charge_efficiency=0.9,
+            discharge_efficiency=0.8,
+        )
+        for fee in (0, 10):
+            limit = -(1 * 0.9 + fee) / (1 - 0.9 * 0.8)
+            for price, is_used in ((limit + 0.1, False), (limit - 0.1, True)):
+                with self.subTest(fee=fee, price=price):
+                    scenario = replace(buy_low_sell_high(fee), battery=full)
+                    intervals = tuple(
+                        replace(item, market_price_eur_per_mwh=price) for item in scenario.intervals
+                    )
+                    result = optimize_dispatch(replace(scenario, intervals=intervals))
+                    self.assertEqual(result.summary.grid_charge_energy_mwh > 0.1, is_used)
+                    self.assertEqual(result.summary.operating_value_eur > 1e-6, is_used)
 
     def test_energy_from_the_pv_pays_no_fee(self) -> None:
         grid = GridConfig(
@@ -136,7 +163,7 @@ class ImportFeeTests(unittest.TestCase):
 
     def test_energy_bought_without_a_fee_is_pointed_out(self) -> None:
         (warning,) = fee_warnings(buy_low_sell_high(None))
-        self.assertIn("1.00 MWh", warning)
+        self.assertIn("at the market price alone", warning)
         self.assertEqual(fee_warnings(buy_low_sell_high(0)), [])
         self.assertEqual(fee_warnings(buy_low_sell_high(5)), [])
         idle = replace(buy_low_sell_high(None), battery=make_scenario([0, 0], [0, 0]).battery)
@@ -164,6 +191,21 @@ class ImportFeeTests(unittest.TestCase):
             for run, value in zip((table.base, *table.variants), expected, strict=True):
                 with self.subTest(run=run.label):
                     self.assertAlmostEqual(run.npv_eur, value * periods - ASSUMPTIONS.capex_eur)
+
+    def test_a_sensitivity_points_out_the_missing_fee_once(self) -> None:
+        spec = parse_sensitivity_spec(
+            {
+                "schema_version": "1.0",
+                "parameters": {
+                    "market_price_level": {"multipliers": [0.9, 1.1]},
+                    "power_kw": {"values": [500]},
+                },
+            }
+        )
+        table = run_sensitivity(buy_low_sell_high(None), ASSUMPTIONS, spec)
+        self.assertEqual(len(table.warnings), 1)
+        for run in table.variants:
+            self.assertEqual(run.warnings, table.warnings)
 
     def test_a_multiple_of_no_fee_is_refused(self) -> None:
         spec = parse_sensitivity_spec(

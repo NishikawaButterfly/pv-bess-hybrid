@@ -71,7 +71,12 @@ _BATTERY_KEYS = {
     "cycling_fade_fraction_per_efc",
     "minimum_capacity_fraction",
 }
-_GRID_KEYS = {"export_limit_kw", "import_limit_kw", "allow_grid_charging"}
+_GRID_KEYS = {
+    "export_limit_kw",
+    "import_limit_kw",
+    "allow_grid_charging",
+    "import_fee_eur_per_mwh",
+}
 _FINANCIAL_KEYS = {
     "capex_eur",
     "annual_fixed_opex_eur",
@@ -348,6 +353,7 @@ def _parse_scenario(
             export_limit_kw=_number(grid_data, "export_limit_kw"),
             import_limit_kw=_number(grid_data, "import_limit_kw", 0.0),
             allow_grid_charging=_boolean(grid_data, "allow_grid_charging", False),
+            import_fee_eur_per_mwh=_optional_number(grid_data, "import_fee_eur_per_mwh"),
         )
         financial = FinancialAssumptions(
             capex_eur=_number(financial_data, "capex_eur"),
@@ -607,6 +613,7 @@ DISPATCH_CSV_COLUMNS = (
     "soc_start_kwh",
     "soc_end_kwh",
     "market_value_eur",
+    "import_fee_eur",
     "degradation_cost_eur",
     "net_operating_value_eur",
 )
@@ -640,6 +647,7 @@ def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -
                     "soc_start_kwh": item.soc_start_kwh,
                     "soc_end_kwh": item.soc_end_kwh,
                     "market_value_eur": item.market_value_eur,
+                    "import_fee_eur": item.import_fee_eur,
                     "degradation_cost_eur": item.degradation_cost_eur,
                     "net_operating_value_eur": item.net_operating_value_eur,
                 }
