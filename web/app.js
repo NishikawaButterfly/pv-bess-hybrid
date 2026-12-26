@@ -41,9 +41,12 @@ const elements = {
   statusTitle: document.querySelector("#status-title"),
   statusDetail: document.querySelector("#status-detail"),
   emptyState: document.querySelector("#empty-state"),
+  emptyTitle: document.querySelector("#empty-title"),
+  emptyDetail: document.querySelector("#empty-detail"),
   results: document.querySelector("#results"),
   resultsTitle: document.querySelector("#results-title"),
   resultSummary: document.querySelector("#result-summary"),
+  otherFilesNotice: document.querySelector("#other-files-notice"),
   warningsPanel: document.querySelector("#warnings-panel"),
   warningsList: document.querySelector("#warnings-list"),
   metricNpv: document.querySelector("#metric-npv"),
@@ -105,6 +108,8 @@ function setStatus(kind, title, detail) {
 
 function setBusy(busy) {
   state.busy = busy;
+  elements.scenarioInput.disabled = busy;
+  elements.timeSeriesInput.disabled = busy;
   updateRunButton();
   elements.runButton.setAttribute("aria-busy", String(busy));
 }
@@ -822,13 +827,24 @@ function renderCharts(intervals) {
   });
 }
 
-function renderResult(payload) {
+function showNoResult(title, detail) {
+  elements.emptyTitle.textContent = title;
+  elements.emptyDetail.textContent = detail;
+  elements.results.hidden = true;
+  elements.emptyState.hidden = false;
+}
+
+function renderResult(payload, files) {
   const intervals = normalizeIntervals(payload);
   renderResultSummary(payload, intervals);
   renderWarnings(payload);
   renderMetrics(payload);
   renderCharts(intervals);
   renderLimitations(payload);
+  elements.otherFilesNotice.textContent =
+    "The files selected above have changed since this run. " +
+    `The result is that of ${files.scenario.name} and ${files.timeSeries.name}.`;
+  elements.otherFilesNotice.hidden = true;
   elements.emptyState.hidden = true;
   elements.results.hidden = false;
   elements.resultsTitle.focus();
@@ -846,9 +862,14 @@ async function runDispatch(event) {
     "Running the dispatch optimization",
     "The kernel is solving the scenario; large series can take a while.",
   );
+  // The figures of an earlier run would pass for those of this one if it is slow or fails.
+  showNoResult(
+    "Waiting for the result",
+    "The charts and the financial metrics appear here when the run ends.",
+  );
   try {
     const payload = await postDispatch(files);
-    renderResult(payload);
+    renderResult(payload, files);
     const name =
       typeof payload.scenario_name === "string" ? payload.scenario_name : "The scenario";
     if (resultWarnings(payload).length > 0) {
@@ -870,19 +891,20 @@ async function runDispatch(event) {
       "Dispatch failed",
       error instanceof Error ? error.message : "The dispatch request failed.",
     );
+    showNoResult("No result", "The last run failed. The message above says why.");
   } finally {
     setBusy(false);
   }
 }
 
+function selectionChanged() {
+  updateRunButton();
+  describeSelection();
+  elements.otherFilesNotice.hidden = false;
+}
+
 elements.form.addEventListener("submit", runDispatch);
-elements.scenarioInput.addEventListener("change", () => {
-  updateRunButton();
-  describeSelection();
-});
-elements.timeSeriesInput.addEventListener("change", () => {
-  updateRunButton();
-  describeSelection();
-});
+elements.scenarioInput.addEventListener("change", selectionChanged);
+elements.timeSeriesInput.addEventListener("change", selectionChanged);
 
 updateRunButton();

@@ -521,8 +521,9 @@ input[type="file"]::file-selector-button {
   font-size: 0.86rem;
 }
 
+.result-notice,
 .result-warnings {
-  margin-bottom: 18px;
+  margin: 0 0 18px;
   padding: 14px 18px;
   border: 1px solid #e8c47a;
   border-radius: var(--radius);
