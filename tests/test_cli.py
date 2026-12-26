@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import runpy
+import shutil
 import sys
 import tempfile
 import unittest
@@ -266,6 +267,20 @@ class CommandLineTests(unittest.TestCase):
             encoding="utf-8",
         )
         return scenario_path
+
+    def test_validate_warns_about_a_factor_that_does_not_make_a_year(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(StringIO()) as printed:
+            payload = json.loads(self.sample.read_text(encoding="utf-8"))
+            del payload["financial"]["annualization_factor"]
+            path = Path(directory) / "scenario.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            shutil.copy(self.sample.with_name("hourly.csv"), directory)
+
+            self.assertEqual(main(["validate", "--scenario", str(path)]), 0)
+
+        warnings = json.loads(printed.getvalue())["warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("annualization_factor is 1", warnings[0])
 
     def test_validate_warns_about_a_percentage_like_opex_escalation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

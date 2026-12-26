@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from pv_bess.dispatch import optimize_dispatch
@@ -387,6 +388,71 @@ class InputOutputTests(unittest.TestCase):
                 (Path(directory) / "hourly.csv").write_text(csv_text, encoding="utf-8")
                 with self.assertRaisesRegex(ScenarioFileError, message):
                     load_scenario(path)
+
+    def test_a_run_can_be_repeated_from_its_own_results(self) -> None:
+        fade = {
+            "calendar_fade_fraction_per_year": 0.02,
+            "cycling_fade_fraction_per_efc": 0.0001,
+            "minimum_capacity_fraction": 0.4,
+        }
+        original = json.loads(self.sample.read_text(encoding="utf-8"))
+        original["battery"].update(fade)
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            series = self.sample.with_name("hourly.csv").read_text(encoding="utf-8")
+            first = self._write(directory / "first", original, series)
+            summary, rows = self._run(first, directory / "results")
+            copied = {key: summary["inputs"][key] for key in original if key in summary["inputs"]}
+            copied.update(
+                schema_version=summary["schema_version"],
+                name=summary["scenario_name"],
+                time_series_csv="hourly.csv",
+            )
+            columns = ("timestamp", "pv_power_kw", "market_price_eur_per_mwh")
+            lines = [columns, *([row[column] for column in columns] for row in rows)]
+            series = "".join(",".join(line) + "\n" for line in lines)
+            again = self._write(directory / "again", copied, series)
+
+            repeated, repeated_rows = self._run(again, directory / "repeated")
+
+        self.assertEqual(copied.keys(), original.keys())
+        del summary["generated_at_utc"], repeated["generated_at_utc"]
+        self.assertEqual(repeated, summary)
+        self.assertEqual(repeated_rows, rows)
+
+    def test_a_summary_describes_its_time_series(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            summary, _ = self._run(self.sample, Path(directory) / "results")
+
+        self.assertEqual(
+            summary["inputs"]["time_series"],
+            {
+                "start": "2026-06-15T00:00:00+00:00",
+                "end": "2026-06-16T00:00:00+00:00",
+                "interval_count": 24,
+                "interval_hours": 1.0,
+                "minimum_market_price_eur_per_mwh": 28.0,
+                "mean_market_price_eur_per_mwh": 57.0,
+                "maximum_market_price_eur_per_mwh": 140.0,
+            },
+        )
+
+    @staticmethod
+    def _write(directory: Path, scenario: dict[str, Any], series: str) -> Path:
+        directory.mkdir()
+        (directory / "hourly.csv").write_text(series, encoding="utf-8")
+        path = directory / "scenario.json"
+        path.write_text(json.dumps(scenario), encoding="utf-8")
+        return path
+
+    @staticmethod
+    def _run(path: Path, output: Path) -> tuple[dict[str, Any], list[dict[str, str]]]:
+        scenario, assumptions = load_scenario(path)
+        dispatch = optimize_dispatch(scenario)
+        financial = evaluate_financials(dispatch, scenario, assumptions)
+        summary_path, dispatch_path = write_results(output, dispatch, financial)
+        with dispatch_path.open(encoding="utf-8", newline="") as file:
+            return json.loads(summary_path.read_text(encoding="utf-8")), list(csv.DictReader(file))
 
     def test_a_sensitivity_spec_nested_too_deeply_is_refused_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
