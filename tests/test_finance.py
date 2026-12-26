@@ -135,12 +135,25 @@ class FinanceTests(unittest.TestCase):
         )
         errors = financial_precondition_errors(scenario, assumptions)
         self.assertEqual(len(errors), 1)
-        # The reported pair is the calendar-only projection; the full
-        # trajectory, with its cycling contribution, breaches at or before it.
-        self.assertIn("year-8 capacity fraction to 0.51", errors[0])
+        # The full trajectory, with its cycling contribution, falls below the floor in this
+        # year or before. A user who shortens the life to 7 years must know that, because
+        # here the battery falls below it in year 7 as well, and only a solve shows it.
+        self.assertEqual(
+            errors[0],
+            "calendar fade alone drives the year-8 capacity fraction to 0.51, below the "
+            "validated minimum_capacity_fraction of 0.55; cycling fade adds to it, so the "
+            "battery falls below it in that year or earlier; reduce the fade parameters or "
+            "shorten project_life_years",
+        )
+        dispatch = optimize_dispatch(scenario)
         with self.assertRaises(ValueError) as raised:
-            evaluate_financials(optimize_dispatch(scenario), scenario, assumptions)
+            evaluate_financials(dispatch, scenario, assumptions)
         self.assertEqual(str(raised.exception), errors[0])
+
+        shorter = replace(assumptions, project_life_years=7)
+        self.assertEqual(financial_precondition_errors(scenario, shorter), ())
+        with self.assertRaisesRegex(ValueError, "^the fade parameters drive the year-7 capacity"):
+            evaluate_financials(dispatch, scenario, shorter)
 
     def test_cycling_fade_is_not_a_precondition(self) -> None:
         """With cycling fade the floor depends on the solved dispatch, so the
