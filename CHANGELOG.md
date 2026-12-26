@@ -22,6 +22,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - a warning when the horizon times `annualization_factor` is more than 10% away from the hours of a year. A day at the default factor of 1 passed for a whole year;
 
+- two buttons on the page that download the run it shows, as the `summary.json` and `dispatch.csv` of the command line. The CSV is that file byte for byte. The result of the page was gone when the page was closed;
+
 - `tools/benchmark_dispatch.py`, which prints the results of `docs/benchmarks.md`: how long the optimizer takes for horizons of up to a year, how many linear and integer solves it needs, and what each phase proves;
 
 ### Changed

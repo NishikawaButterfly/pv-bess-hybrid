@@ -8,13 +8,19 @@ so that something missing there is an error and not a skip.
 
 from __future__ import annotations
 
+import json
 import os
+import tempfile
 import threading
 import time
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
+
+from pv_bess.dispatch import optimize_dispatch
+from pv_bess.finance import evaluate_financials
+from pv_bess.io import parse_scenario, write_results
 
 _REQUIRED = os.environ.get("PV_BESS_REQUIRE_BROWSER") == "1"
 _AVAILABLE = _REQUIRED or all(
@@ -88,9 +94,9 @@ class ExplorerTests(unittest.TestCase):
         page.set_input_files("#time-series-input", time_series)
         page.click("#run-button")
 
-    def page_with_a_result(self) -> Page:
+    def page_with_a_result(self, time_series: dict[str, Any] | None = None) -> Page:
         page = self.open_page()
-        self.run_files(page, self.hourly)
+        self.run_files(page, time_series or self.hourly)
         expect(page.locator("#status-title")).to_have_text(COMPLETE, timeout=WAIT_MS)
         expect(page.locator("#results")).to_be_visible()
         expect(page.locator("#empty-state")).to_be_hidden()
@@ -108,6 +114,36 @@ class ExplorerTests(unittest.TestCase):
         expect(page.locator("#metric-npv")).to_have_text(f"{npv:,.0f} EUR")
         expect(page.locator("#result-summary")).to_contain_text(result["scenario_name"])
         expect(page.locator("#result-summary")).to_contain_text("24 intervals of 1 h")
+
+    def test_a_result_is_downloaded_as_the_files_of_the_command_line(self) -> None:
+        # Python writes numbers as small as these with an exponent, and JavaScript does not.
+        header, _, *rest = self.hourly["buffer"].splitlines()
+        first = b"2026-06-15T00:00:00+00:00,0.00001234,0.000056"
+        time_series = upload("small.csv", b"\n".join([header, first, *rest]))
+        page = self.page_with_a_result(time_series)
+        # The page still shows the run of the first file, so that is the one to download.
+        page.set_input_files("#time-series-input", self.hourly)
+
+        downloaded = {}
+        for name in ("summary.json", "dispatch.csv"):
+            with page.expect_download() as download:
+                page.get_by_role("button", name=f"Download {name}").click()
+            self.assertEqual(download.value.suggested_filename, name)
+            downloaded[name] = Path(download.value.path()).read_bytes()
+
+        scenario, assumptions = parse_scenario(self.scenario["buffer"], time_series["buffer"])
+        dispatch = optimize_dispatch(scenario)
+        financial = evaluate_financials(dispatch, scenario, assumptions)
+        with tempfile.TemporaryDirectory() as directory:
+            paths = write_results(directory, dispatch, financial)
+            written = {path.name: path.read_bytes() for path in paths}
+
+        self.assertIn(b",1.234e-05,5.6e-05,", written["dispatch.csv"])
+        self.assertEqual(downloaded["dispatch.csv"], written["dispatch.csv"])
+        summaries = [json.loads(files["summary.json"]) for files in (downloaded, written)]
+        for summary in summaries:
+            del summary["generated_at_utc"]
+        self.assertEqual(*summaries)
 
     def test_a_failed_run_takes_the_earlier_result_away(self) -> None:
         def internal_error(route: Route) -> None:

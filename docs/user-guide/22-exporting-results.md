@@ -129,9 +129,9 @@ Worth knowing before you plan a deliverable around this tool.
 
 **No workbook for sensitivity results.** `export-xlsx` handles run directories only.
 
-**Nothing from the web explorer.** No download button, no copy-to-clipboard, no save. The
-result exists in the browser until you navigate away. See
-[chapter 11](11-running-web-explorer.md).
+**No workbook from the web explorer.** It gives the run's `summary.json` and `dispatch.csv`;
+the workbook is made from them with `export-xlsx`. See
+[chapter 11](11-running-web-explorer.md#downloading-a-run).
 
 **No charts anywhere durable.** The explorer draws SVG charts on screen; the workbook
 deliberately contains none. Any figure for a report is drawn by you from `dispatch.csv`.

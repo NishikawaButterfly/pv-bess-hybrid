@@ -101,22 +101,32 @@ The page never shows figures that could pass for those of another run:
   > The files selected above have changed since this run. The result is that of
   > scenario.json and hourly.csv.
 
-## There is no export
+## Downloading a run
 
-There is no download button, no "save result", and no copy-to-clipboard anywhere on the
-page. The result exists only in the browser until you navigate away. To keep a result, use
-the CLI, or post to the API yourself and save the response.
+Beside the title of the result, **Download summary.json** and **Download dispatch.csv** save
+the two files that `pv-bess run` writes for the same inputs:
 
-The tables can be selected and copied by hand, at two decimal places and up to 1,000 rows.
-That is the entire export story.
+- `dispatch.csv` is that file byte for byte, so its checksum is the same too;
+- `summary.json` has the same contents except the time of the run. Some numbers are written
+  in another way, such as `365` for `365.0`.
+
+Put both in one folder, under those names, and it is a run directory like any other:
+`pv-bess export-xlsx` makes a workbook from it, and its
+[inputs block](22-exporting-results.md#the-inputs-travel-with-the-results) and schedule are
+enough to repeat the run. The browser makes the files from the answer that it already has,
+so a download sends nothing. If you have chosen other input files since, the downloads are
+still those of the run on the page.
+
+A result that you do not download is gone when you leave the page or run another scenario.
+The tables can also be copied by hand, at two decimal places and up to 1,000 rows.
 
 ## When to use which interface
 
 | Interface | Good for | Poor for |
 | --- | --- | --- |
-| Web explorer | First look at a scenario, seeing the shape of a schedule, showing someone the model | Anything you need to keep, precise figures, batches |
+| Web explorer | First look at a scenario, seeing the shape of a schedule, showing someone the model, downloading one run | Precise figures on the page itself, batches |
 | API | Integration, scripted runs, getting intervals in one response | Durable evidence — nothing is stored |
 | CLI | Everything that must be reproducible or filed | Quick visual inspection |
 
 The explorer is a demonstration surface. Real work goes through the CLI, and every number
-that leaves your desk should come from a `summary.json` you still have.
+that leaves your desk should come from a `summary.json` you still have, wherever it was made.
