@@ -268,9 +268,13 @@ class ExportXlsxCommandTests(unittest.TestCase):
     @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
     def test_a_run_that_cannot_be_read_is_refused_with_a_reason(self) -> None:
         dispatch = (self.run_directory / "dispatch.csv").read_text(encoding="utf-8")
+        summary = (self.run_directory / "summary.json").read_text(encoding="utf-8")
+        npv = str(self.summary["financial_summary"]["npv_eur"])
         cases = (
             ("summary.json", "[" * 100_000, "invalid summary JSON"),
             ("summary.json", '{"a": ' + "9" * 5_000 + "}", "invalid summary JSON"),
+            ("summary.json", summary.replace(npv, "NaN"), "NaN is not a number that JSON has"),
+            ("summary.json", summary.replace(npv, "9" * 400), "invalid summary JSON: the number"),
             ("dispatch.csv", dispatch + "9" * 200_000 + "\n", "invalid dispatch.csv: field larger"),
         )
         for name, content, message in cases:

@@ -151,6 +151,8 @@ class ApiTests(unittest.TestCase):
         escaping = json.loads(self.sample.read_text(encoding="utf-8"))
         escaping["time_series_csv"] = "../outside.csv"
         header = b"timestamp,pv_power_kw,market_price_eur_per_mwh\n"
+        sample = self.sample.read_bytes()
+        too_large = sample.replace(b'"capex_eur": 5000000', b'"capex_eur": 1' + b"0" * 400)
         cases = (
             ("malformed scenario JSON", b"{", None, "invalid scenario JSON"),
             (
@@ -162,6 +164,7 @@ class ApiTests(unittest.TestCase):
             ("wrong CSV header", None, b"a,b,c\n1,2,3\n", "header must be exactly"),
             ("invalid CSV row", None, header + b"not-a-timestamp,0,10\n", "invalid CSV row 2"),
             ("JSON nested too deeply", b"[" * 900_000, None, "invalid scenario JSON"),
+            ("number out of range", too_large, None, "invalid scenario JSON: the number"),
             ("scenario in UTF-16", "{}".encode("utf-16"), None, "the scenario is not UTF-8 text"),
             ("CSV in UTF-16", None, "a,b".encode("utf-16"), "the time series is not UTF-8 text"),
             ("long CSV field", None, header + b"1" * 200_000, "invalid CSV: field larger"),
