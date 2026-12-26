@@ -25,6 +25,7 @@ SUPPORTED_PARAMETERS = (
     "discharge_efficiency",
     "discount_rate_fraction",
     "energy_capacity_kwh",
+    "import_fee_eur_per_mwh",
     "market_price_level",
     "power_kw",
 )
@@ -273,6 +274,15 @@ def apply_variant(scenario: Scenario, variant: SensitivityVariant) -> Scenario:
                 for item in scenario.intervals
             )
             return replace(scenario, intervals=intervals)
+        if variant.parameter == "import_fee_eur_per_mwh":
+            fee = scenario.grid.resolved_import_fee_eur_per_mwh
+            if variant.mode == "multiplier" and fee == 0:
+                raise SensitivitySpecError(
+                    "import_fee_eur_per_mwh multipliers need a fee in the scenario; "
+                    "give values instead"
+                )
+            grid = replace(scenario.grid, import_fee_eur_per_mwh=_resolved(fee, variant))
+            return replace(scenario, grid=grid)
         battery = scenario.battery
         if variant.parameter == "energy_capacity_kwh":
             battery = replace(

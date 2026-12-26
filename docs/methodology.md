@@ -45,12 +45,16 @@ SciPy minimizes the negative of operating value:
 market value = (PV export + battery export - grid charge)
                * interval hours * market price / 1000
 
+import fee = grid charge * interval hours * EUR per MWh imported / 1000
+
 degradation reserve = battery export / discharge efficiency
                       * interval hours
                       * EUR per MWh DC discharged / 1000
 ```
 
-The optimizer therefore maximizes market value less the explicit degradation reserve. A second solve holds the operating value at the first phase's optimum and minimizes battery throughput plus a hundredth of the curtailed energy. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective. The curtailment term decides where the value is the same either way, which is at a price of zero: PV that the grid can take is exported instead of curtailed. At a hundredth it never pays to charge a MWh only to save it. The `objective_value` of this phase is throughput alone.
+The optimizer therefore maximizes market value less the import fee and the explicit degradation reserve. The fee is `import_fee_eur_per_mwh`: what a MWh from the grid costs on top of its price, such as network charges, taxes, and the margin of a supplier. It is one number for the whole horizon and zero by default, and energy that the battery takes from the PV does not pay it.
+
+A second solve holds the operating value at the first phase's optimum and minimizes battery throughput plus a hundredth of the curtailed energy. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective. The curtailment term decides where the value is the same either way, which is at a price of zero: PV that the grid can take is exported instead of curtailed. At a hundredth it never pays to charge a MWh only to save it. The `objective_value` of this phase is throughput alone.
 
 The economic schedule meets every constraint of the second solve, so it stands in when that solve gives nothing better: when it stops at its time limit, when it fails, or when its schedule moves the operating value by more than EUR 0.000001. A phase that stops at its time limit with a schedule keeps it, with the gap that the solver still had. Each phase records what it proved, and anything short of a proof is reported as a warning.
 
@@ -62,8 +66,8 @@ The two binary variables make each phase a mixed-integer problem, which can take
 
 The solution of the relaxation can go both ways in two cases:
 
-- **Importing and exporting PV in one interval** is worth the same as charging from that PV, because one price applies to both directions. The optimizer replaces the first with the second, so this case costs no proof.
-- **Charging and discharging in one interval** only loses energy. That pays where grid charging is allowed, the battery is too full to go on charging, and the price is below `-reserve * charge efficiency / (1 - charge efficiency * discharge efficiency)`. The plant then earns more on the energy it loses than the degradation reserve takes. For the battery of the monthly sample, that price is EUR -122/MWh.
+- **Importing and exporting PV in one interval** is worth the same as charging from that PV, because one price applies to both directions, and worth less if there is an import fee. The optimizer replaces the first with the second, so this case costs no proof.
+- **Charging and discharging in one interval** only loses energy. That pays where grid charging is allowed, the battery is too full to go on charging, and the price is below `-(reserve * charge efficiency + import fee) / (1 - charge efficiency * discharge efficiency)`. The plant then earns more on the energy it loses than the degradation reserve and the import fee take. For the battery of the monthly sample, which has no fee, that price is EUR -122/MWh.
 
 In the second case an integer solve decides, in what is left of the time limit. The solver accepts 0.9999999 for 1 there, which leaves room for a small flow in the other direction. If there is one, the flows are solved again with the directions rounded to 0 and 1. If the integer solve stops early, the gap of its schedule is measured against the better of two bounds: the value of the relaxation, and the bound that the integer solve reached.
 
@@ -96,7 +100,7 @@ year n = annualized incremental operating value
 
 NPV discounts year-end cash flows. Supported discount rates and the IRR search are bounded to `[-0.95, 10]` for numerical safety. IRR uses bisection and is reported only when the cash-flow signs change exactly once and a root exists in that domain. Payback interpolates within the crossing year. Discounted payback uses the same method after discounting.
 
-LCOS divides the present value of CAPEX, fixed OPEX, grid-charging cost, foregone PV baseline revenue, and the degradation reserve by discounted AC battery discharge. When capacity fade is configured, each year's variable cost and discharged energy scale by the same capacity fraction as the NPV benefit, so the ratio's numerator and denominator follow one trajectory. The financial benefit-degradation haircut remains a pure benefit haircut: it is not reused as physical capacity fade and does not alter LCOS. LCOS is `null` when the scenario never discharges and can be affected by negative prices.
+LCOS divides the present value of CAPEX, fixed OPEX, grid-charging cost with its import fee, foregone PV baseline revenue, and the degradation reserve by discounted AC battery discharge. When capacity fade is configured, each year's variable cost and discharged energy scale by the same capacity fraction as the NPV benefit, so the ratio's numerator and denominator follow one trajectory. The financial benefit-degradation haircut remains a pure benefit haircut: it is not reused as physical capacity fade and does not alter LCOS. LCOS is `null` when the scenario never discharges and can be affected by negative prices.
 
 Taxes, debt, grants, replacements, salvage value, availability, and stochastic effects are outside this alpha.
 

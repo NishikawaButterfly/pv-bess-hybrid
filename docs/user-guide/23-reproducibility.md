@@ -53,9 +53,10 @@ that NumPy was built with for its products. It can change with a patch release o
 another BLAS can add the same numbers in another order, which moves the last digits. The three
 values are what `numpy.show_config()` reports, and `null` where it does not say.
 
-**The model version.** `dispatch-milp-1.1` identifies the formulation. Since `1.0`, PV is no
-longer curtailed at a price of zero when the grid can take it, and a different schedule can
-win among those that tie.
+**The model version.** `dispatch-milp-1.2` identifies the formulation. Since `1.1` there is a
+fee on energy from the grid; without one, the problem and its hash are those of `1.1`. Since
+`1.0`, PV is no longer curtailed at a price of zero when the grid can take it, and a different
+schedule can win among those that tie.
 
 **The refinement phase.** This is the underappreciated one. A MILP often has many schedules
 achieving the same optimal value — the battery could take the same energy from different

@@ -13,7 +13,7 @@ important thing to carry away.
 | --- | --- |
 | Perfect foresight of every price | **Overstates** dispatch value |
 | Single price series for buying and selling | **Overstates** grid-charging value |
-| No network charges, levies, or imbalance costs | **Overstates** value |
+| No import fee unless you give one, no other network charges, and no imbalance costs | **Overstates** value |
 | No battery replacement or augmentation | **Overstates** NPV |
 | No availability or outage derating | **Overstates** value |
 | No losses outside the battery efficiencies | **Overstates** delivered energy |
@@ -22,7 +22,7 @@ important thing to carry away.
 | No curtailment compensation | **Overstates** battery curtailment benefit |
 | Terminal SOC equals initial SOC | **Understates** value on a short horizon |
 
-Only two of eleven push downward, and both are second-order. **A result from this model
+Only two of the ten push downward, and both are second-order. **A result from this model
 should be treated as an optimistic bound**, and the gap between it and reality is not
 quantified anywhere in the output.
 
@@ -102,7 +102,7 @@ The result then says how far from the best schedule it can be
 
 | Limitation | Partial workaround | Residual gap |
 | --- | --- | --- |
-| No import tariff | Raise the degradation reserve; run with and without grid charging as a bound | The reserve hits PV-charged cycles too |
+| One import fee for all hours | Use the fee of the hours in which the battery buys; run the highest and the lowest one as bounds | The schedule cannot move to the cheaper hours |
 | No forecast error | Apply an explicit external haircut | Unquantified by the model |
 | No cycle-life limit | Check annualised EFC against the warranty by hand | Nothing enforces it |
 | No replacement CAPEX | Shorten `project_life_years` to the pre-replacement period | Ignores post-replacement value |
@@ -117,7 +117,8 @@ A defensible result travels with its qualifications. The minimum:
 2. **Foresight.** "Perfect-foresight upper bound on the given price series."
 3. **Annualization.** "Modelled period X, scaled by factor Y, assuming representativeness."
 4. **Exclusions.** "Excludes tax, debt, grants, replacement, salvage, availability, network
-   charges, and all revenue outside the energy price."
+   charges other than the import fee, and all revenue outside the energy price." With grid
+   charging, the import fee that was used.
 5. **Fade treatment**, if used. "Capacity fade applied by scaling one representative
    dispatch, not by re-optimising each year."
 6. **Provenance.** Both hashes and the solver versions.

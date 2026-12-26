@@ -34,7 +34,7 @@ curl -s http://127.0.0.1:8000/health
   "status": "ok",
   "kernel_version": "0.2.0",
   "schema_version": "1.0",
-  "model_version": "dispatch-milp-1.1",
+  "model_version": "dispatch-milp-1.2",
   "solver_interface_name": "scipy.optimize.milp",
   "solver_interface_version": "1.18.1",
   "solver_backend_name": "HiGHS",
@@ -83,7 +83,7 @@ time with a schedule to return. Read it before you read `npv_eur`.
 Verified against the sample: the API returns dispatch hash
 `cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7` and NPV
 EUR -3,818,737.07961859 — identical to the CLI, as it must be, since it is the same code.
-The request completed in 0.15 seconds and returned 11,735 bytes for 24 intervals.
+The request completed in 0.15 seconds and returned about 13 kB for 24 intervals.
 
 ## Status codes
 

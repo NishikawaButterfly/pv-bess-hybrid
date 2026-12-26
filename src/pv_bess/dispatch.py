@@ -129,7 +129,9 @@ def _build_problem(
             * hours
             / (battery.discharge_efficiency * 1_000)
         )
-        objective[index.at(index.grid_charge, interval)] = revenue_coefficient
+        objective[index.at(index.grid_charge, interval)] = (
+            revenue_coefficient + grid.resolved_import_fee_eur_per_mwh * hours / 1_000
+        )
 
         upper_bounds[index.at(index.pv_export, interval)] = item.pv_power_kw
         upper_bounds[index.at(index.pv_charge, interval)] = min(
@@ -280,6 +282,7 @@ def _validate_solution(scenario: Scenario, intervals: tuple[IntervalDispatch, ..
             item.soc_start_kwh,
             item.soc_end_kwh,
             item.market_value_eur,
+            item.import_fee_eur,
             item.degradation_cost_eur,
         )
         if any(not isfinite(value) for value in numeric_values):
@@ -422,8 +425,9 @@ def _one_way(relaxed: NDArray[np.float64], index: _VariableIndex) -> NDArray[np.
     """Turn the solution of the linear relaxation into a schedule, if it is one.
 
     The relaxation may import in an interval in which it exports PV. Charging from
-    that PV instead is worth the same, because the price is, so the schedule does
-    that. Charging and discharging at once has no such equivalent.
+    that PV instead is worth the same, because the price is, and more if there is a
+    fee on imports. So the schedule does that. Charging and discharging at once has no
+    such equivalent.
     """
 
     values = relaxed.copy()
@@ -673,6 +677,9 @@ def optimize_dispatch(
             * item.market_price_eur_per_mwh
             / 1_000
         )
+        import_fee_eur = (
+            grid_charge_kw * hours * scenario.grid.resolved_import_fee_eur_per_mwh / 1_000
+        )
         degradation_cost_eur = (
             battery_export_kw
             * hours
@@ -694,6 +701,7 @@ def optimize_dispatch(
                 soc_start_kwh=soc_start_kwh,
                 soc_end_kwh=soc_end_kwh,
                 market_value_eur=market_value_eur,
+                import_fee_eur=import_fee_eur,
                 degradation_cost_eur=degradation_cost_eur,
             )
         )
@@ -714,8 +722,9 @@ def optimize_dispatch(
     battery_discharge_energy_mwh = sum(item.battery_export_kw * hours / 1_000 for item in intervals)
     curtailed_energy_mwh = sum(item.curtailed_pv_kw * hours / 1_000 for item in intervals)
     market_value_eur = sum(item.market_value_eur for item in intervals)
+    import_fee_eur = sum(item.import_fee_eur for item in intervals)
     degradation_cost_eur = sum(item.degradation_cost_eur for item in intervals)
-    operating_value_eur = market_value_eur - degradation_cost_eur
+    operating_value_eur = market_value_eur - import_fee_eur - degradation_cost_eur
     incremental_value_eur = operating_value_eur - baseline_market_value_eur
     discharged_dc_kwh = sum(
         item.battery_export_kw * hours / battery.discharge_efficiency for item in intervals
@@ -736,6 +745,7 @@ def optimize_dispatch(
         baseline_export_energy_mwh=baseline_export_energy_mwh,
         baseline_curtailed_energy_mwh=baseline_curtailed_energy_mwh,
         market_value_eur=market_value_eur,
+        import_fee_eur=import_fee_eur,
         degradation_cost_eur=degradation_cost_eur,
         operating_value_eur=operating_value_eur,
         baseline_market_value_eur=baseline_market_value_eur,

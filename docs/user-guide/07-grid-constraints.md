@@ -99,8 +99,10 @@ optimise the connection size, and `export_limit_kw` is not in the sensitivity pa
 
 - **No local load.** Import serves the battery only. Self-consumption, behind-the-meter
   supply, and demand charges are all outside the model.
-- **No network charges.** Import and export are both settled at the single market price,
-  with no tariff, levy, or use-of-system charge in either direction.
+- **No network charges on export, and none for capacity.** Import and export are both settled
+  at the single market price. Imported energy can pay a fee on top of it,
+  `import_fee_eur_per_mwh`, which is the same in every hour. See
+  [grid charging](15-grid-charging.md).
 - **No losses beyond the battery.** Transformer, cable, and auxiliary losses are absent.
   The only conversion losses the model knows are the battery's two efficiencies.
 - **No dynamic limits.** One export number and one import number for the entire horizon.

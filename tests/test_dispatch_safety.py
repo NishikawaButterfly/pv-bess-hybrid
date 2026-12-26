@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from dataclasses import replace
+from dataclasses import fields, replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -20,6 +20,15 @@ class DispatchSafetyTests(unittest.TestCase):
     ) -> None:
         with self.assertRaisesRegex(DispatchOptimizationError, message):
             dispatch_module._validate_solution(scenario, intervals)
+
+    def test_every_calculated_value_must_be_a_finite_number(self) -> None:
+        scenario = make_scenario([0, 0], [0, 0])
+        first, second = optimize_dispatch(scenario).intervals
+        inputs = {"timestamp", "interval_hours", "pv_power_kw", "market_price_eur_per_mwh"}
+        for name in sorted({field.name for field in fields(first)} - inputs):
+            with self.subTest(name=name):
+                changed = replace(first, **{name: float("nan")})
+                self.assert_invalid(scenario, (changed, second), "non-finite value")
 
     def test_corrupted_interval_results_are_rejected_by_safety_invariants(self) -> None:
         scenario = make_scenario([0, 0], [0, 0])

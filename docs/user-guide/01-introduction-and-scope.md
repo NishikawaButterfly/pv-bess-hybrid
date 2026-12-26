@@ -30,7 +30,8 @@ Two binary decisions per interval enforce physical exclusivity: the battery cann
 and discharge in the same interval, and the point of connection cannot import and export
 in the same interval.
 
-The objective is market value less an explicit degradation reserve. A second solve then
+The objective is market value less an explicit degradation reserve and, if you give one, a
+fee on energy from the grid. A second solve then
 strips out any battery movement that earned nothing, so the schedule you read is the
 least-throughput schedule among those achieving the optimal economics.
 
@@ -114,7 +115,7 @@ differences on other builds are expected; large ones are worth investigating.
 | SciPy | 1.18.1 |
 | HiGHS backend | 1.12.0 |
 | Schema version | `1.0` |
-| Model version | `dispatch-milp-1.1` |
+| Model version | `dispatch-milp-1.2` |
 | Operating system | Windows 10, 64-bit |
 
 Several chapters change one input of **the guide's sample day** and compare the results. It

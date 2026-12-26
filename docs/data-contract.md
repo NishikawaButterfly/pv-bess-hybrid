@@ -9,7 +9,7 @@ The root object requires:
 - `time_series_csv`: relative companion path that cannot escape the scenario directory;
 - `dataset`: provenance and currency metadata;
 - `battery`: AC power, DC energy, SOC, efficiency, and degradation-reserve assumptions;
-- `grid`: import/export limits and grid-charging feature flag;
+- `grid`: import/export limits, grid-charging feature flag, and import fee;
 - `financial`: explicit project and annualization assumptions.
 
 Texts must not contain control characters, such as a line break or a tab, or half of a surrogate pair. Unknown properties and duplicate keys are rejected at every JSON object level. This prevents misspelled assumptions from falling back silently. Additive contract changes require a schema update and coordinated reader change; incompatible changes require a new schema version.
@@ -40,6 +40,12 @@ The interval duration is inferred in UTC from the first two timestamps. The last
 
 If only round-trip efficiency is known, it must not be copied into both directional fields. A derived split such as the square root requires an explicit documented assumption.
 
+## Grid convention
+
+- `export_limit_kw` and `import_limit_kw`: AC limits at the point of connection, the same for the whole horizon;
+- `allow_grid_charging`: whether the battery may be charged from the grid, the only use of an import;
+- `import_fee_eur_per_mwh`: optional; what each MWh from the grid costs on top of the market price, such as network charges, taxes, and the margin of a supplier. It cannot be negative. Without it nothing is charged, as with zero, but energy that is bought then gives a warning. It enters the input hashes only when it is above zero, so the hashes of scenarios without a fee are those of 0.2.0.
+
 ## Financial convention
 
 - cash flows are nominal EUR, unlevered, and pre-tax;
@@ -52,7 +58,7 @@ If only round-trip efficiency is known, it must not be copied into both directio
 
 ## Warnings
 
-Some inputs are inside their validated domain yet are almost certainly mistyped. Rejecting them would be wrong, because the same values are occasionally intended; staying silent is what produced a confident wrong answer. Such inputs are reported as warnings. So is a solver phase that stopped before it had proved its part of the result.
+Some inputs are inside their validated domain yet are almost certainly mistyped. Rejecting them would be wrong, because the same values are occasionally intended; staying silent is what produced a confident wrong answer. Such inputs are reported as warnings. So are a cost that nobody has declared, and a solver phase that stopped before it had proved its part of the result.
 
 Warnings are generated once, by the calculation that they are about, and carried on the financial result. Every surface reads the same list, so the text cannot diverge between them:
 
@@ -72,6 +78,7 @@ A warning never changes a calculated value, never changes either provenance hash
 | `discount_rate_fraction` above `1.0` | The rate was read as a percentage per year; a percentage was probably typed as a fraction |
 | `annual_opex_escalation_fraction` above `0.25` | The escalation was read as a percentage per year; a percentage was probably typed as a fraction |
 | The horizon times `annualization_factor` is more than 10% away from 8,760 hours | The annual figures stand for less or more than a year; the factor that would cover it is named |
+| The battery is charged from the grid and `import_fee_eur_per_mwh` is not given | The energy was bought at the market price alone; `0` states that it costs nothing else |
 | The economic phase stopped at its time limit | The schedule is the best one that was found; the text says how much higher the operating value could be |
 | The refinement phase stopped early or failed | The operating value is that of the economic phase, but battery throughput was not minimized |
 

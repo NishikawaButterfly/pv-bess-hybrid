@@ -16,6 +16,7 @@ from pv_bess.cli import main
 from pv_bess.dispatch import optimize_dispatch
 from pv_bess.finance import evaluate_financials
 from pv_bess.io import load_scenario, write_results
+from pv_bess.models import MODEL_VERSION
 
 SAMPLE = Path(__file__).resolve().parents[1] / "sample-data" / "scenario.json"
 FINANCIAL_FIGURES = {
@@ -195,7 +196,7 @@ class ComparisonTests(unittest.TestCase):
             ),
             "other model": (
                 self.changed("older", larger, model_version="dispatch-milp-1.0"),
-                "more than one version of the model (dispatch-milp-1.1 and dispatch-milp-1.0)",
+                f"more than one version of the model ({MODEL_VERSION} and dispatch-milp-1.0)",
             ),
         }
         for name, (run, message) in cases.items():

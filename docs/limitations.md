@@ -7,7 +7,7 @@
 - Network, inverter, transformer, auxiliary, and availability losses are absent except for directional battery efficiencies.
 - No ramp rate, reserve, minimum dwell time, temperature dependence, or capacity replacement is modeled. Calendar and cycling capacity fade exist in the financial layer only; the dispatch schedule never sees them.
 - Grid import is used only for battery charging; local load is not modeled.
-- Buy and sell prices use the same input series. Tariffs, imbalance, fees, taxes, and market access constraints are absent.
+- Buy and sell prices use the same input series. Energy from the grid can pay a fee on top of it, which is one number for the whole horizon: a tariff that depends on the hour, a charge for the capacity of the connection, and a fee on exports are absent. So are imbalance, taxes on the result, and market access constraints.
 
 ## Financial boundary
 
@@ -24,7 +24,7 @@ The supported package does not perform short-circuit, protection, cable, transfo
 
 ## Operational boundary
 
-- There are no accounts, no stored runs, no comparison of runs, and no jobs in the background. The optional API and its page run one scenario for each request and keep nothing.
+- There are no accounts, no stored runs, no comparison of runs on the page, and no jobs in the background. The optional API and its page run one scenario for each request and keep nothing.
 - The live explorer is a public demonstration on a small machine, and not a service. The [security policy](../SECURITY.md#the-live-explorer) says which data must not be sent to it.
 - The CLI and the server are meant for local use by people who trust each other, with input files that need not be trusted and are subject to documented bounds.
 - A 100,000-row input limit does not guarantee a proof inside the default time limit. A full 8,760-hour year takes seconds, but an integer solve decides where it pays to lose energy, and it can reach the limit. That takes grid charging and long spells of very negative prices. Measured times per horizon are in [benchmarks.md](benchmarks.md).

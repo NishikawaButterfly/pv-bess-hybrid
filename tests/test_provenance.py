@@ -46,6 +46,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "export_limit_kw": 4_000.0,
         "import_limit_kw": 2_000.0,
         "allow_grid_charging": True,
+        "import_fee_eur_per_mwh": 5.0,
     },
     "financial": {
         "capex_eur": 1.0,

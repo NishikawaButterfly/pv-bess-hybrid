@@ -18,6 +18,10 @@ from pv_bess.io import (
     _read_bounded_text,
 )
 
+# The files of version 0.2.0 and earlier have no fee on imports, because there was none.
+_FEE = "import_fee_eur"
+_COLUMNS_WITHOUT_FEE = tuple(name for name in DISPATCH_CSV_COLUMNS if name != _FEE)
+
 _MAX_SUMMARY_BYTES = 5_000_000
 _MAX_DISPATCH_BYTES = 100_000_000
 
@@ -31,6 +35,7 @@ DISPATCH_FIGURES: tuple[tuple[str, str, str], ...] = (
     ("baseline_export_energy_mwh", "Baseline export energy", "MWh"),
     ("baseline_curtailed_energy_mwh", "Baseline curtailed energy", "MWh"),
     ("market_value_eur", "Market value", "EUR"),
+    (_FEE, "Import fee", "EUR"),
     ("degradation_cost_eur", "Degradation cost", "EUR"),
     ("operating_value_eur", "Operating value", "EUR"),
     ("baseline_market_value_eur", "Baseline market value", "EUR"),
@@ -82,12 +87,22 @@ def load_run_directory(directory: str | Path) -> tuple[dict[str, Any], list[dict
         rows = _dispatch_rows(dispatch_text, dispatch_hash, analysis_hash)
     except csv.Error as exc:
         raise ResultsFileError(f"invalid dispatch.csv: {exc}") from exc
+    if _FEE not in rows[0]:
+        figures = summary.get("dispatch_summary")
+        if isinstance(figures, dict):
+            if _FEE in figures:
+                raise ResultsFileError(
+                    f"dispatch.csv has no {_FEE} column, and summary.json has that figure"
+                )
+            figures[_FEE] = 0.0
+        for row in rows:
+            row[_FEE] = "0.0"
     return summary, rows
 
 
 def _dispatch_rows(text: str, dispatch_hash: Any, analysis_hash: Any) -> list[dict[str, str]]:
     reader = csv.DictReader(text.splitlines())
-    if reader.fieldnames is None or tuple(reader.fieldnames) != DISPATCH_CSV_COLUMNS:
+    if tuple(reader.fieldnames or ()) not in (DISPATCH_CSV_COLUMNS, _COLUMNS_WITHOUT_FEE):
         raise ResultsFileError(
             "dispatch.csv header must be exactly: " + ",".join(DISPATCH_CSV_COLUMNS)
         )

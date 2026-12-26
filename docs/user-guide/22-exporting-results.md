@@ -19,17 +19,17 @@ belong together and both carry both provenance hashes.
 | `inputs` | Everything that the run was given except the series itself: see [below](#the-inputs-travel-with-the-results) |
 | `solver` | Versions of the interface, the backend, NumPy and its BLAS; requested gap, per-phase status, message, achieved gap, objective |
 | `units` | The unit of every reported quantity |
-| `dispatch_summary` | 15 dispatch KPIs |
+| `dispatch_summary` | 16 dispatch KPIs |
 | `financial_summary` | Cash flows, NPV, IRR, both paybacks, LCOS, `warnings`, and `capacity_fade` when configured |
 | `limitations` | Three sentences that should travel with any quoted figure |
 
 `financial_summary.warnings` is always present and usually empty. When it is not, it names
-an assumption that validated but is probably mistyped, or a solver phase that
-[stopped before its proof](24-solver-status.md), and the Excel export renders it as a
-`Warnings` section on the Summary sheet. Treat a non-empty array as something to resolve
-before the figures leave your desk.
+an assumption that validated but is probably mistyped, a cost that nobody has declared, or a
+solver phase that [stopped before its proof](24-solver-status.md), and the Excel export
+renders it as a `Warnings` section on the Summary sheet. Treat a non-empty array as something
+to resolve before the figures leave your desk.
 
-`dispatch.csv` carries the 15 per-interval columns described in
+`dispatch.csv` carries the 16 per-interval columns described in
 [chapter 12](12-reading-the-schedule.md), prefixed by the two hashes on every row.
 
 Neither file is overwritten silently:
@@ -75,11 +75,11 @@ Three sheets:
 | `Summary` | Run, Provenance, Solver, Dispatch KPIs, Financial KPIs, Capacity fade (when present), Limitations |
 | `Inputs` | The inputs of the run, under the names of the scenario file. A run of version 0.1.0 has none, and then there is no such sheet |
 | `Cash flows` | Year and cash flow, one row per year including year 0 |
-| `Dispatch` | The 15 per-interval columns, without the hash columns |
+| `Dispatch` | The 16 per-interval columns, without the hash columns |
 
-Verified on the sample: 52 rows on Summary, 17 on Cash flows (year 0 through 15 plus a
-header), and 25 rows by 15 columns on Dispatch. Formatting is deliberately sober — bold
-headers, number formats, frozen header rows — with no charts and no conditional colours.
+Verified on the sample: 17 rows on Cash flows (year 0 through 15 plus a header), and 25 rows
+by 16 columns on Dispatch. Formatting is deliberately sober — bold headers, number formats,
+frozen header rows — with no charts and no conditional colors.
 Workbook metadata is set to `pv-bess-hybrid` for both creator and last-modified-by, so no
 personal identity leaks into a file you circulate.
 

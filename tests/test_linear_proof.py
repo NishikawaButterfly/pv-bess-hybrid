@@ -196,7 +196,12 @@ class LinearProofTests(unittest.TestCase):
                     discharge_efficiency=random.choice([0.8, 0.9, 1.0]),
                     degradation_cost_eur_per_mwh_dc_discharged=random.choice([0.0, 5.0, 20.0]),
                 ),
-                grid=GridConfig(limit_kw, limit_kw if imports else 0.0, imports),
+                grid=GridConfig(
+                    export_limit_kw=limit_kw,
+                    import_limit_kw=limit_kw if imports else 0.0,
+                    allow_grid_charging=imports,
+                    import_fee_eur_per_mwh=random.choice([None, 5.0, 40.0]),
+                ),
             )
             with self.subTest(number):
                 with patch.object(dispatch_module, "milp", side_effect=REAL_MILP) as solver:
@@ -206,6 +211,13 @@ class LinearProofTests(unittest.TestCase):
                     expected = optimize_dispatch(scenario)
 
                 self.assert_proved(result)
+                # What the solver weighed is what the schedule is said to be worth.
+                assert result.economic_phase.objective_value is not None
+                self.assertAlmostEqual(
+                    result.summary.operating_value_eur,
+                    -result.economic_phase.objective_value,
+                    places=5,
+                )
                 self.assertAlmostEqual(
                     result.summary.operating_value_eur,
                     expected.summary.operating_value_eur,

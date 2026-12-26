@@ -99,6 +99,22 @@ def annualization_warnings(
     )
 
 
+def import_fee_warnings(scenario: Scenario, dispatch: DispatchResult) -> tuple[str, ...]:
+    """Warn when energy is bought and nobody has said what it costs besides its price.
+
+    The text has no figure of the run, so a sensitivity table states it once.
+    """
+
+    bought_mwh = dispatch.summary.grid_charge_energy_mwh
+    if scenario.grid.import_fee_eur_per_mwh is not None or bought_mwh <= 1e-9:
+        return ()
+    return (
+        "the battery takes energy from the grid at the market price alone. "
+        "import_fee_eur_per_mwh adds what else a MWh costs, such as network charges, taxes, "
+        "and the margin of a supplier; 0 says that it costs nothing else.",
+    )
+
+
 def net_present_value(cash_flows_eur: Sequence[float], discount_rate_fraction: float) -> float:
     """Return NPV with the first cash flow occurring at time zero.
 
@@ -195,7 +211,9 @@ def _annual_lcos_inputs(
             * source.market_price_eur_per_mwh
             / 1_000
         )
-    representative_cost_eur = charging_cost_eur + dispatch.summary.degradation_cost_eur
+    representative_cost_eur = (
+        charging_cost_eur + dispatch.summary.import_fee_eur + dispatch.summary.degradation_cost_eur
+    )
     return representative_cost_eur, dispatch.summary.battery_discharge_energy_mwh
 
 
@@ -374,5 +392,6 @@ def evaluate_financials(
             *dispatch.warnings,
             *assumption_warnings(assumptions),
             *annualization_warnings(scenario, assumptions),
+            *import_fee_warnings(scenario, dispatch),
         ),
     )

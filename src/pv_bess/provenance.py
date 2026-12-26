@@ -38,8 +38,13 @@ def scenario_payload(scenario: Scenario) -> dict[str, Any]:
     scenario is a label and changes nothing, so it is in neither hash.
     """
 
+    plant = _plant_payload(scenario)
+    fee = scenario.grid.resolved_import_fee_eur_per_mwh
+    # Without a fee the problem is the one from before there was any, and so is its hash.
+    if fee != 0:
+        plant["grid"]["import_fee_eur_per_mwh"] = fee
     return {
-        **_plant_payload(scenario),
+        **plant,
         "intervals": [
             {
                 "timestamp": item.timestamp.astimezone(UTC).isoformat(),
@@ -130,6 +135,7 @@ def inputs_payload(
 
     payload = _plant_payload(scenario)
     payload["battery"].update(_fade_payload(scenario))
+    payload["grid"]["import_fee_eur_per_mwh"] = scenario.grid.import_fee_eur_per_mwh
     prices = [item.market_price_eur_per_mwh for item in scenario.intervals]
     end = scenario.intervals[-1].timestamp + timedelta(hours=scenario.interval_hours)
     return {

@@ -6,7 +6,7 @@ energy it discharges, in EUR per MWh.
 ## The convention
 
 ```text
-        capex + PV(fixed opex + grid-charging cost
+        capex + PV(fixed opex + grid-charging cost + import fee
                    + foregone PV baseline revenue + degradation reserve)
 LCOS = ------------------------------------------------------------------
                     PV(AC battery discharge energy)
@@ -14,7 +14,7 @@ LCOS = ------------------------------------------------------------------
 
 | Property | This model |
 | --- | --- |
-| Numerator | CAPEX, fixed OPEX, grid-charging cost, foregone PV baseline revenue, degradation reserve |
+| Numerator | CAPEX, fixed OPEX, grid-charging cost, import fee, foregone PV baseline revenue, degradation reserve |
 | Denominator | **AC** energy discharged from the battery, discounted |
 | Discounting | Both sides at `discount_rate_fraction`, year by year |
 | Capacity fade | Scales the variable cost and the discharged energy together |

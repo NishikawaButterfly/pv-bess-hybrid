@@ -30,6 +30,7 @@ Each parameter takes either `multipliers` (relative to the base value) or `value
 | `charge_efficiency` | charge efficiency | either |
 | `discharge_efficiency` | discharge efficiency | either |
 | `degradation_cost_eur_per_mwh_dc_discharged` | the degradation reserve | either |
+| `import_fee_eur_per_mwh` | what a MWh from the grid costs on top of its price | values, or multipliers if the scenario has a fee |
 | `capex_eur` | project CAPEX, financial evaluation only | either |
 | `discount_rate_fraction` | the discount rate, financial evaluation only | either |
 
@@ -58,8 +59,8 @@ solved, and the message lists what is supported:
 ```text
 error: unknown sensitivity parameter 'project_life_years'; supported parameters:
 capex_eur, charge_efficiency, degradation_cost_eur_per_mwh_dc_discharged,
-discharge_efficiency, discount_rate_fraction, energy_capacity_kwh, market_price_level,
-power_kw
+discharge_efficiency, discount_rate_fraction, energy_capacity_kwh, import_fee_eur_per_mwh,
+market_price_level, power_kw
 ```
 
 ## Running it
@@ -256,7 +257,7 @@ is no per-kW marginal cost to declare — so a power sweep compares differently 
 batteries at the same price, with exactly the bias the capacity axis used to have. Read
 those rows as operational, not financial, comparisons.
 
-**No grid parameters.** `export_limit_kw` and `import_limit_kw` are not in the set either,
+**No grid limits.** `export_limit_kw` and `import_limit_kw` are not in the set either,
 so the common "would a battery let us accept a smaller connection" study is manual.
 
 ## Getting value from 32 runs
