@@ -30,7 +30,7 @@ The web explorer renders `null` as `Not reached`, which is the correct reading.
 | Run | Simple payback | Discounted payback |
 | --- | ---: | ---: |
 | Sample day, 15 years | `null` | `null` |
-| Sample without benefit haircut | `null` | `null` |
+| The guide's sample day | `null` | `null` |
 | Grid charging enabled | `null` | `null` |
 | Monthly fixture | `null` | `null` |
 | **200 MWh battery** | **13.45 years** | `null` |

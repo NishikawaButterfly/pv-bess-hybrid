@@ -107,7 +107,7 @@ fastest way to validate an installation.
 | 24-hour sample | `cc799fc8…8fc004c7` | `e0894bcd…93288749` |
 | 744-hour month | `a22b0bd8…308e286f` | `3b1b8510…7d3e0ea5` |
 
-Both reproduced exactly on the guide's environment (SciPy 1.18.0, HiGHS 1.12.0), together
+Both reproduced exactly on the guide's environment (SciPy 1.18.1, HiGHS 1.12.0), together
 with the documented KPIs: 40.2 MWh PV, 1.6 MWh baseline curtailment, EUR 764.525 incremental
 value, 0.45 equivalent full cycles, EUR -3,818,737.08 NPV, and EUR 265.97/MWh LCOS.
 

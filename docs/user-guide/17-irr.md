@@ -58,10 +58,11 @@ negative in year 14, when the declining benefit crosses the escalating OPEX.
 | Run | IRR | Why |
 | --- | ---: | --- |
 | Sample day, 15 years | -11.25% | One sign change, root found |
-| Sample without benefit haircut | -6.92% | Same, less pessimistic |
+| The guide's sample day | -6.92% | Same, without the two annual rates |
 | Sample with capacity fade | -11.74% | Fade reduces later benefits further |
 | Grid charging enabled | -1.00% | Arbitrage nearly closes the gap |
-| 200 MWh battery | **+1.40%** | The only positive IRR in the guide |
+| 200 MWh battery | **+1.40%** | Ten times the storage for the same CAPEX |
+| Midday negative prices | +1.00% | The battery charges with energy that would be lost |
 | Two-interval analytical fixture | +91.66% | A toy scenario, not a project |
 | Monthly fixture | `null` | Two sign changes |
 | Flat-price day | `null` | No root in the domain |

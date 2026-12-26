@@ -34,13 +34,14 @@ null as "not applicable", and never render it as 0%.
 
 ## Four runs, four curtailment stories
 
-All four use a 5 MW export limit. The differences are in the plant and the prices.
+All four use the guide's sample day and its 5 MW export limit. The differences are in the
+plant and the prices.
 
 | Run | PV | Baseline curtailed | Optimised curtailed | Reduction |
 | --- | ---: | ---: | ---: | ---: |
 | Sample day, 20 MWh battery | 40.2 MWh | 1.60 MWh | 0.00 MWh | 100% |
 | 200 kWh battery | 40.2 MWh | 1.60 MWh | 1.45 MWh | 9.4% |
-| 9.5 MW PV peak, 2 MWh battery | 68.5 MWh | 20.50 MWh | 18.94 MWh | 7.6% |
+| 9.5 MW PV peak, 2 MWh battery | 65.9 MWh | 19.61 MWh | 18.05 MWh | 8.0% |
 | Midday negative prices | 40.2 MWh | 31.10 MWh | 15.48 MWh | 50.2% |
 
 **100% is achievable and unremarkable.** The sample's 20 MWh battery absorbs all 1.6 MWh
@@ -51,9 +52,9 @@ reduction says the clipping was easy to catch, not that the battery is well size
 of 1.60. Its constraint is power, not energy: the plant clips at up to 800 kW and the
 battery can take 50.
 
-**Massive curtailment can be untouchable.** The third run has a 9.5 MW peak on a 5 MW
-connection — 20.5 MWh curtailed in a day — and a 500 kW / 2 MWh battery recovers 1.56 MWh
-of it, 7.6%. The curtailment is a plant design problem. No battery this size fixes it, and
+**Massive curtailment can be untouchable.** The third run multiplies the sample's PV by 1.64.
+That is a 9.5 MW peak on a 5 MW connection, with 19.6 MWh curtailed in a day, and a 500 kW /
+2 MWh battery recovers 1.56 MWh of it, 8.0%. The curtailment is a plant design problem. No battery this size fixes it, and
 a battery large enough would need its own justification.
 
 **Negative prices produce the largest reduction, and it is the least like the others.**
@@ -119,8 +120,8 @@ into negative prices, which is worse.
 
 1. **Separate clipping from negative-price curtailment** before quoting a reduction. They
    have different causes and different remedies.
-2. **Quote the MWh alongside the percentage.** A 100% reduction of 1.6 MWh and a 7.6%
-   reduction of 20.5 MWh are 1.6 and 1.56 MWh respectively — nearly identical in energy.
+2. **Quote the MWh alongside the percentage.** A 100% reduction of 1.6 MWh and an 8.0%
+   reduction of 19.6 MWh are 1.6 and 1.56 MWh respectively — nearly identical in energy.
 3. **Check whether the reduction is worth anything.** Curtailment reduction is an energy
    claim, not a revenue claim. Recovered energy sold into a low-price hour is worth little,
    and the incremental operating value already accounts for that properly. If the two

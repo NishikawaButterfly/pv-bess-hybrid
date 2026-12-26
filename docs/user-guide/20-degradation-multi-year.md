@@ -85,7 +85,7 @@ Run, the model returns `npv_eur: 2722.4`, `lcos_eur_per_mwh: 27.595744680851055`
 
 ## A realistic multi-year run
 
-The repository's sample day, with `calendar_fade_fraction_per_year: 0.02`,
+The guide's sample day, with `calendar_fade_fraction_per_year: 0.02`,
 `cycling_fade_fraction_per_efc: 0.00005`, `minimum_capacity_fraction: 0.6`, over the same
 15-year life. The sample runs 0.45 EFC per day, so annualised at 365 that is 164.25 cycles
 a year and `fade per year = 0.02 + 0.00005 x 164.25 = 0.0282125`.

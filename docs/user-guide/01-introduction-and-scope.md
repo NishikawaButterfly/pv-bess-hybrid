@@ -108,14 +108,20 @@ differences on other builds are expected; large ones are worth investigating.
 
 | Component | Value |
 | --- | --- |
-| Package | `pv-bess-hybrid` 0.1.0 |
+| Package | `pv-bess-hybrid` 0.2.0 |
 | Python | 3.13.3 |
-| NumPy | 2.5.2 |
-| SciPy | 1.18.0 |
+| NumPy | 2.5.5 |
+| SciPy | 1.18.1 |
 | HiGHS backend | 1.12.0 |
 | Schema version | `1.0` |
 | Model version | `dispatch-milp-1.1` |
 | Operating system | Windows 10, 64-bit |
 
-Where a chapter uses a scenario that is not in the repository, the scenario is printed in
-full so you can reproduce the run yourself.
+Several chapters change one input of **the guide's sample day** and compare the results. It
+is the sample of the repository with `annual_benefit_degradation_fraction` and
+`annual_opex_escalation_fraction` at 0, so that only the input under study moves the figures.
+Its NPV is EUR -3,467,411 and its LCOS EUR 262.14/MWh, where the sample as the repository has
+it gives EUR -3,818,737 and EUR 265.97/MWh. The dispatch of both is the same.
+
+Where a chapter uses another scenario, it gives the inputs that differ, so you can reproduce
+the run yourself.

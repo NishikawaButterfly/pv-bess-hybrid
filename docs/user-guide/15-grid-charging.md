@@ -29,7 +29,7 @@ hash. The import limit is part of a run's identity even when it does nothing.
 
 ## The same day, both ways
 
-One 24-hour profile, one 5 MW / 20 MWh battery, one difference: the flag.
+The guide's sample day, with one difference: the flag.
 
 | Figure | Grid charging **off** | Grid charging **on** |
 | --- | ---: | ---: |
