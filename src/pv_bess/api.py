@@ -11,9 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import scipy
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 from pv_bess.dispatch import DispatchOptimizationError, _highs_backend_version, optimize_dispatch
 from pv_bess.finance import evaluate_financials, financial_precondition_errors
@@ -66,6 +67,19 @@ _WEB_DIRECTORY = _resolve_web_directory()
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
+
+
+class _PageFiles(StaticFiles):
+    """The files of the page, which a browser asks for again each time that it needs them.
+
+    The scripts of the page work only with those of the same version, and a browser that keeps
+    some of them over an update would mix two. A file that has not changed costs an empty answer.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def _read_bounded_upload(upload: UploadFile, name: str, maximum_bytes: int) -> bytes:
@@ -183,7 +197,7 @@ def create_app() -> FastAPI:
     # Registered after the API routes, so /health, /api/v1, and /docs keep
     # priority. The API is complete without the page.
     if _WEB_DIRECTORY.is_dir():
-        application.mount("/", StaticFiles(directory=_WEB_DIRECTORY, html=True), name="web")
+        application.mount("/", _PageFiles(directory=_WEB_DIRECTORY, html=True), name="web")
 
     return application
 
