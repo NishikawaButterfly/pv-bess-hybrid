@@ -164,8 +164,15 @@ The fade-floor message still arrives after the solve in one case: a nonzero
 `cycling_fade_fraction_per_efc` whose calendar component does not breach the floor on its
 own. The breach then depends on the solved dispatch's cycling, which is why `validate`
 lists that case in `not_provable_without_solving` instead of checking it. When the
-calendar component alone breaches, the pre-solve refusal reports the calendar-only year
-and fraction; the full trajectory breaches at or before them.
+calendar component alone breaches and there is cycling fade as well, the refusal says that its
+year is the latest one. With cycling the battery can fall below the floor earlier, so leave
+some margin if you shorten `project_life_years`:
+
+```text
+error: calendar fade alone drives the year-8 capacity fraction to 0.51, below the validated
+minimum_capacity_fraction of 0.55; cycling fade adds to it, so the battery falls below it in
+that year or earlier; reduce the fade parameters or shorten project_life_years
+```
 
 **Option validation.** Rejected before any solve:
 

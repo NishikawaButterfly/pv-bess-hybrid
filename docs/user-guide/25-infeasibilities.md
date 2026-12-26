@@ -159,10 +159,11 @@ error: the fade parameters drive the year-5 capacity fraction to 0.84, below the
 minimum_capacity_fraction of 0.85; reduce the fade parameters or shorten project_life_years
 ```
 
-Pre-solve when only calendar fade is set, and unusually helpful: it names the year, the
-value, and the two ways out. With a nonzero `cycling_fade_fraction_per_efc` the same
+Pre-solve when calendar fade alone goes below the floor, and unusually helpful: it names the
+year, the value, and the two ways out. With a nonzero `cycling_fade_fraction_per_efc` the
 message can still arrive after the solve, because the fade rate then depends on how hard
-the solved dispatch cycles the battery.
+the solved dispatch cycles the battery. [Chapter 24](24-solver-status.md#what-is-not-a-solver-failure)
+has both texts.
 
 And one that looks like infeasibility on a large scenario but is not:
 
