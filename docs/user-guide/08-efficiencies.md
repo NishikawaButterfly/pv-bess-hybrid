@@ -43,15 +43,14 @@ the equivalent-full-cycle count.
 This is the error the data contract explicitly warns about, and it is worth showing what it
 costs. A datasheet quoting "72% round trip" invites two wrong moves and one right one.
 
-All three runs below use the same 24-hour profile, the same 20 MWh battery, and identical
-everything else:
+The runs below are the guide's sample day with other efficiencies, and nothing else changed:
 
 | charge / discharge | Implied round trip | Battery discharge | Incremental value | LCOS |
 | --- | ---: | ---: | ---: | ---: |
 | 1.00 / 1.00 | 100.00% | 9.00 MWh | EUR 826.40 | EUR 249.78/MWh |
 | 0.96 / 0.96 | 92.16% | 8.64 MWh | EUR 764.53 | EUR 262.14/MWh |
 | **0.80 / 0.90** | **72.00%** | 8.10 MWh | EUR 612.65 | EUR 290.03/MWh |
-| **0.8485 / 0.8485** | **72.00%** | 7.64 MWh | EUR 583.70 | EUR 303.83/MWh |
+| **√0.72 / √0.72**, about 0.8485 | **72.00%** | 7.64 MWh | EUR 583.70 | EUR 303.83/MWh |
 | 0.72 / 0.72 | 51.84% | 6.48 MWh | EUR 353.90 | EUR 371.22/MWh |
 
 Two findings.

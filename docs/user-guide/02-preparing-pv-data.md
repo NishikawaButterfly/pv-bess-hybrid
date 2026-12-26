@@ -65,7 +65,7 @@ peak lasted twenty minutes. Finer resolution captures short peaks and short pric
 at the cost of a larger problem.
 
 To show that resolution alone changes nothing when the profile does not, the guide's
-24-hour sample profile was re-expressed at 30-minute resolution by repeating each hourly
+sample day was re-expressed at 30-minute resolution by repeating each hourly
 value twice — 48 intervals describing exactly the same day. The results are the same
 within floating-point noise:
 

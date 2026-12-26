@@ -32,11 +32,11 @@ curl -s http://127.0.0.1:8000/health
 ```json
 {
   "status": "ok",
-  "kernel_version": "0.1.0",
+  "kernel_version": "0.2.0",
   "schema_version": "1.0",
   "model_version": "dispatch-milp-1.1",
   "solver_interface_name": "scipy.optimize.milp",
-  "solver_interface_version": "1.18.0",
+  "solver_interface_version": "1.18.1",
   "solver_backend_name": "HiGHS",
   "solver_backend_version": "1.12.0"
 }

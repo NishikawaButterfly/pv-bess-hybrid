@@ -54,6 +54,14 @@ python -m pip install -r requirements.txt
 python -m pip install --no-deps -e .
 ```
 
+Or install the package of the [latest release](https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/latest), without a clone. The sample is in [`sample-data/`](sample-data/):
+
+```bash
+python -m pip install "pv-bess-hybrid[api,xlsx] @ https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.2.0/pv_bess_hybrid-0.2.0-py3-none-any.whl"
+```
+
+CI builds and signs the files of a release, with the list of its dependencies (SBOM) and checksums. [docs/releases.md](docs/releases.md) says how to check them.
+
 Validate the sample without solving:
 
 ```bash
@@ -87,7 +95,7 @@ pv-bess sensitivity \
 
 It writes `sensitivity.json` and a flat `sensitivity.csv` with one row per variant, each carrying its own input hashes. See [docs/sensitivity.md](docs/sensitivity.md) for the spec format and a worked example.
 
-`pv-bess export-xlsx --input results/sample --output results/sample/report.xlsx` re-reads a completed run directory and writes the same evidence as an Excel workbook with Summary, Cash flows, and Dispatch sheets. It needs the optional `xlsx` extra (`python -m pip install -r requirements-xlsx.txt`, or `pip install 'pv-bess-hybrid[xlsx]'`) and, like `run`, refuses to overwrite an existing file without `--force`.
+`pv-bess export-xlsx --input results/sample --output results/sample/report.xlsx` re-reads a completed run directory and writes the same evidence as an Excel workbook with Summary, Cash flows, and Dispatch sheets. It needs the optional `xlsx` extra (`python -m pip install -r requirements-xlsx.txt`) and, like `run`, refuses to overwrite an existing file without `--force`.
 
 `pv-bess compare --input results/base results/larger --output results/comparison` puts completed runs side by side: the inputs that differ, every result, and its change from the first run, as `comparison.json` and `comparison.csv`. It also says what makes a comparison doubtful, such as runs that cover different lengths of time.
 
@@ -117,7 +125,7 @@ python -m pip install --no-deps -e .
 pv-bess serve --host 127.0.0.1 --port 8000
 ```
 
-(`pip install 'pv-bess-hybrid[api]'` works too.) `POST /api/v1/dispatch` takes the same two files the CLI reads and returns the `summary.json` payload; `GET /health` reports kernel and solver versions. Bad files get a 400, valid files with impossible values a 422, and uploads beyond the documented size limits a 413.
+`POST /api/v1/dispatch` takes the same two files the CLI reads and returns the `summary.json` payload; `GET /health` reports kernel and solver versions. Bad files get a 400, valid files with impossible values a 422, and uploads beyond the documented size limits a 413.
 
 ```bash
 curl -F scenario=@sample-data/scenario.json \
