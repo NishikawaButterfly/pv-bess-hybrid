@@ -3,7 +3,9 @@
 The API server also serves a static results page at its root. Open
 `http://127.0.0.1:8000/` after `pv-bess serve`, upload the two files, and the page renders
 the financial summary next to hand-drawn SVG charts. A public demonstration instance runs
-the same page.
+the same page. Use the sample files or invented data there: the
+[security policy](../../SECURITY.md#the-live-explorer) says why a real project's data does
+not belong on it.
 
 It is plain HTML, CSS, and JavaScript with no frontend dependencies. It calls the same
 `/api/v1/dispatch` endpoint you could call yourself.

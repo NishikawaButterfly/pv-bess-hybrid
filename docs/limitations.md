@@ -24,8 +24,9 @@ The supported package does not perform short-circuit, protection, cable, transfo
 
 ## Operational boundary
 
-- There is no API, UI, authentication, persistence, multi-user workflow, backup, or hosted service.
-- The CLI is intended for trusted local execution with untrusted input files subject to documented bounds.
+- There are no accounts, no stored runs, no comparison of runs, and no jobs in the background. The optional API and its page run one scenario for each request and keep nothing.
+- The live explorer is a public demonstration on a small machine, and not a service. The [security policy](../SECURITY.md#the-live-explorer) says which data must not be sent to it.
+- The CLI and the server are meant for local use by people who trust each other, with input files that need not be trusted and are subject to documented bounds.
 - A 100,000-row input limit does not guarantee a proof inside the default time limit. A full 8,760-hour year takes seconds, but an integer solve decides where it pays to lose energy, and it can reach the limit. That takes grid charging and long spells of very negative prices. Measured times per horizon are in [benchmarks.md](benchmarks.md).
 - Result files are staged and rolled back as a pair on ordinary publication errors, but fixed-path multi-file replacement is not crash-atomic. Consumers must compare the hashes embedded in both artifacts.
 
