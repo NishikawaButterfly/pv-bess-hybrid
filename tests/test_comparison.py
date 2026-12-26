@@ -111,7 +111,7 @@ class ComparisonTests(unittest.TestCase):
                 with self.subTest(name=name):
                     first, second = (summary[block][name] for summary in summaries)
                     self.assertEqual(results[name]["values"], [first, second])
-                    change = None if None in (first, second) else second - first
+                    change = None if None in (first, second) else round(second - first, 6)
                     self.assertEqual(results[name]["change_from_the_first"], [change])
         self.assertEqual(results["npv_eur"]["unit"], "EUR")
         self.assertIsNone(results["simple_payback_years"]["values"][0])

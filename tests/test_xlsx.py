@@ -79,10 +79,10 @@ class ExportXlsxCommandTests(unittest.TestCase):
                 f"{solver['numpy_blas_version']}",
             )
             npv_value, npv_unit = items["Net present value"]
-            self.assertAlmostEqual(npv_value, -3_818_737.07961859)
+            self.assertEqual(npv_value, -3_818_737.079619)
             self.assertEqual(npv_unit, "EUR")
             lcos_value, lcos_unit = items["Levelized cost of storage"]
-            self.assertAlmostEqual(lcos_value, 265.9735362230494)
+            self.assertEqual(lcos_value, 265.973536)
             self.assertEqual(lcos_unit, "EUR/MWh")
             self.assertEqual(items["Economic phase status"][0], "optimal")
             # The sample scenario has no fade, so the section is absent.
