@@ -9,7 +9,7 @@ Every run records two SHA-256 values over a canonical serialization of its input
 
 | Hash | Covers |
 | --- | --- |
-| `dispatch_input_sha256` | Scenario name, dataset metadata, battery (excluding fade), grid, and every interval's timestamp, PV, and price |
+| `dispatch_input_sha256` | Dataset metadata, battery (excluding fade), grid, and every interval's timestamp, PV, and price |
 | `analysis_input_sha256` | All of the above **plus** every financial assumption, plus the fade parameters when non-zero |
 
 Both appear in `summary.json`, on every row of `dispatch.csv`, in the API response, in the
@@ -18,9 +18,16 @@ same optimisation problem.
 
 The split is useful. Change `discount_rate_fraction` and the dispatch hash is unchanged
 while the analysis hash moves — a signal that the schedule is the same and only the
-financial layer differs. Verified: adding fade parameters to a scenario left the dispatch
-hash at `2f7d715d83a02b049f2de285fa178f79e9732b15a437b1d70cf38119bfab04bf` and changed only
-the analysis hash.
+financial layer differs. The same holds for the fade parameters.
+
+The dataset metadata change no number either, and they are in the hash on purpose: they say
+which data the numbers are. The name of the scenario is a label, and it is in neither hash.
+
+### Hashes of version 0.1.0
+
+Version 0.1.0 hashed the name of the scenario too, so the same inputs have other hashes
+there. Compare hashes only between results of the same version, or run the old scenario
+again. `model_version` tells them apart: `dispatch-milp-1.0` is version 0.1.0.
 
 ## What fixes a result
 
@@ -30,9 +37,11 @@ the software's non-determinism.
 
 So a result is fixed by:
 
-**The scenario JSON and the CSV, byte for byte.** Both are hashed. A trailing newline in
-the CSV, a reordered JSON key, or a changed scenario `name` all change the hash — the name
-in particular changes the dispatch hash without changing a single number.
+**The values in the scenario JSON and the CSV.** The hash is over the values that were read,
+in a fixed order and notation, and not over the bytes of the files. So a reordered JSON key,
+another line ending in the CSV, or `1.50` in place of `1.5` leaves both hashes as they are,
+and so does a new scenario `name`. A change of any value that the calculation uses changes
+one of them.
 
 **The solver stack.** SciPy's version and the HiGHS backend version are recorded in
 `summary.json` and returned by `/health`. A different HiGHS build can select a different
@@ -95,8 +104,8 @@ fastest way to validate an installation.
 
 | Fixture | Dispatch hash | Analysis hash |
 | --- | --- | --- |
-| 24-hour sample | `76d3d912…d769b491` | `c8c1af3b…e97cdab8` |
-| 744-hour month | `45d62c07…01964958` | `a9b25aae…b8a26e884` |
+| 24-hour sample | `cc799fc8…8fc004c7` | `e0894bcd…93288749` |
+| 744-hour month | `a22b0bd8…308e286f` | `3b1b8510…7d3e0ea5` |
 
 Both reproduced exactly on the guide's environment (SciPy 1.18.0, HiGHS 1.12.0), together
 with the documented KPIs: 40.2 MWh PV, 1.6 MWh baseline curtailment, EUR 764.525 incremental

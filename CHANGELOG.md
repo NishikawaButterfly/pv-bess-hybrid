@@ -26,6 +26,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ### Changed
 
+- the input hashes no longer cover the name of the scenario. A new name changed both of them, and no number. The same inputs have other hashes than in 0.1.0 for this reason, so compare hashes only between results of one version;
+
 - a full year is solved and proved in seconds. Each phase now starts with its linear relaxation, and no schedule can be better than the solution of that. If the solution goes one way in every interval, it is the best schedule, and no integer solve is needed. On the published benchmark, 8,760 hours take about ten seconds, with or without grid charging; before, they took 191 seconds at best and often gave no refined schedule. An integer solve remains where it pays to lose energy, which takes grid charging and long spells of very negative prices. If it stops at its time limit, the gap that the result reports is measured against the better of the two bounds. The operating value and the throughput of a proven result are as before, but among schedules that tie in both, another one may be chosen;
 
 - the security policy, the threat model, the limitations and the roadmap cover the API, its page and the live explorer, which exist since 0.1.0. They said that there were none. The policy and the page say which data must not be sent to a public server, and ADR 0002 records why the API came before the end of the first release gate;

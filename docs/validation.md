@@ -26,8 +26,8 @@ With SciPy 1.15.2 and its bundled HiGHS 1.8.0, the committed sample produces:
 
 | Evidence | Expected value |
 | --- | ---: |
-| Dispatch input SHA-256 | `76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491` |
-| Complete analysis SHA-256 | `c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8` |
+| Dispatch input SHA-256 | `cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7` |
+| Complete analysis SHA-256 | `e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749` |
 | PV energy | 40.2 MWh |
 | Baseline curtailment | 1.6 MWh |
 | Optimized curtailment | 0 MWh |

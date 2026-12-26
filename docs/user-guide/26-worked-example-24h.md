@@ -32,8 +32,8 @@ The PV profile peaks at 5,800 kW — above the 5,000 kW connection — and price
 EUR 28/MWh at 06:00 to EUR 140/MWh at 19:00.
 
 Validation reports 24 intervals of 1.0 h, dispatch hash
-`76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491`, analysis hash
-`c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8`.
+`cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7`, analysis hash
+`e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749`.
 
 ## The schedule
 

@@ -74,11 +74,11 @@ class ApiTests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(
             payload["dispatch_input_sha256"],
-            "76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491",
+            "cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7",
         )
         self.assertEqual(
             payload["analysis_input_sha256"],
-            "c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8",
+            "e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749",
         )
         self.assertEqual(payload["solver"]["phases"]["economic"]["status"], "optimal")
         self.assertEqual(payload["solver"]["phases"]["refinement"]["status"], "optimal")

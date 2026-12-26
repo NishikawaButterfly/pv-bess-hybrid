@@ -76,7 +76,7 @@ cost almost nothing, because they do not re-solve the dispatch. Two files are wr
 `sensitivity.json` and a flat `sensitivity.csv` with one row per run.
 
 The base row's hashes match a plain `run` of the same scenario exactly — verified:
-`76d3d912a674c9b8b6ef8bc8df9e423ed5f544830fe97a3058ef1939d769b491`. Every physical variant
+`cc799fc8bd305c7638c331d3edeff725779797d2e0e69706f5d967438fc004c7`. Every physical variant
 carries its own pair of hashes, so any single row can be reproduced as a standalone run. A
 `capex_eur` or `discount_rate_fraction` row instead carries the **base**
 `dispatch_input_sha256` — the dispatch is deliberately the same result, since neither
@@ -180,20 +180,20 @@ every row names its own in `schedule_file`.
 
 Take the row whose NPV departs furthest from the base: `energy_capacity_kwh*1.5`, at
 EUR -5,647,639 against the base's -3,818,737. Its `schedule_file` is
-`schedules/200262c3f93a4bc21986f0055cc2f6b4c20c28b9d706a690f20a9011a3dbf88e.csv`. The base's is
-`schedules/c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8.csv`, named by the analysis hash every
+`schedules/6f9dc4c43dafb86bfe8e709b59e9930f301c4fd2aa147725a1e9630d4584df08.csv`. The base's is
+`schedules/e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749.csv`, named by the analysis hash every
 plain `run` of the sample reports. Twenty of the twenty-four hours carry the same flows in
 both files. These are the other four, from inside `results/sensitivity-schedules`:
 
 ```text
-$ head -1 schedules/c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8.csv | cut -d, -f3,6,8,10,14
+$ head -1 schedules/e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749.csv | cut -d, -f3,6,8,10,14
 timestamp,market_price_eur_per_mwh,pv_charge_kw,battery_export_kw,soc_end_kwh
-$ grep -E "T(10|14|18|20):00" schedules/c8c1af3b4a7d5d2cbac5a49eb312c88ff09a2d54084bbecffa354415e97cdab8.csv | cut -d, -f3,6,8,10,14
+$ grep -E "T(10|14|18|20):00" schedules/e0894bcdc5efd26bf1e8dbe64f759f053b68bba6471491cd5be61ec593288749.csv | cut -d, -f3,6,8,10,14
 2026-06-15T10:00:00+00:00,45.0,0.0,0.0,15760.0
 2026-06-15T14:00:00+00:00,45.0,1774.9999999999968,0.0,18999.999999999996
 2026-06-15T18:00:00+00:00,110.0,0.0,0.0,18999.999999999996
 2026-06-15T20:00:00+00:00,125.0,0.0,3639.999999999996,10000.0
-$ grep -E "T(10|14|18|20):00" schedules/200262c3f93a4bc21986f0055cc2f6b4c20c28b9d706a690f20a9011a3dbf88e.csv | cut -d, -f3,6,8,10,14
+$ grep -E "T(10|14|18|20):00" schedules/6f9dc4c43dafb86bfe8e709b59e9930f301c4fd2aa147725a1e9630d4584df08.csv | cut -d, -f3,6,8,10,14
 2026-06-15T10:00:00+00:00,45.0,1462.4999999999977,0.0,22163.999999999996
 2026-06-15T14:00:00+00:00,45.0,5000.0,0.0,28499.999999999996
 2026-06-15T18:00:00+00:00,110.0,0.0,2959.9999999999964,25416.666666666668

@@ -19,11 +19,10 @@ valid file describing a 5 MW PV plant with a 5 MW / 20 MWh battery.
 `schema_version` is currently `"1.0"` and any other value is rejected outright. It is a
 string, not a number.
 
-`name` is free text — but it is **part of the dispatch input hash**. Two scenarios
-identical in every number but differing in name produce different hashes and therefore
-count as different runs. This is intentional: the name is part of what a result claims to
-be. It does mean that renaming a scenario invalidates any earlier hash you recorded,
-without a single number having changed.
+`name` is free text and only a label. It is in the results, and it is not in the input
+hashes: a new name changes neither of them, and two scenarios that differ only in their
+name count as the same calculation. Version 0.1.0 hashed the name too, so its hashes are
+others; see [chapter 23](23-reproducibility.md#hashes-of-version-010).
 
 `time_series_csv` is the relative path to the companion CSV, resolved against the
 scenario file's own directory and confined to it.
