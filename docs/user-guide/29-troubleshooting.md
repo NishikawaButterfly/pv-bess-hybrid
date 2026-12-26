@@ -97,7 +97,8 @@ noted.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| **Results shown after a failed run belong to the previous file** | The results block is not cleared on failure | **Reload the page after any failure before reading anything** |
+| "No result" where the figures of an earlier run were | The last run failed, and a run takes the earlier result off the page when it starts | Read the reason in the status panel, correct the file, and run again |
+| "The files selected above have changed since this run." | Another file was chosen after the run | Run the dispatch again for the figures of the new selection |
 | `The dispatch request timed out after 180 seconds.` | Client-side timeout | Use the CLI for long scenarios; the solve continues server-side |
 | Table stops at 1,000 rows | Deliberate truncation | Use `dispatch.csv` |
 | No way to save the result | No export exists | Use the CLI, or save the API response |

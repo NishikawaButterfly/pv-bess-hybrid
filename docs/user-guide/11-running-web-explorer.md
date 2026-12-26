@@ -81,9 +81,25 @@ The page checks file sizes before uploading and reports the limit in bytes rathe
 making you discover a 413. It gives up on a slow solve after 180 seconds — a client
 timeout, not a server one; the solve continues server-side.
 
-## Two things the page will not do
+## What happens to an earlier result
 
-### There is no export
+The page never shows figures that could pass for those of another run:
+
+- Starting a run takes the earlier result off the page. Until the new one arrives, its place
+  says **Waiting for the result**, and the file inputs and the button are disabled.
+- If the run fails, nothing comes back. The status panel says why:
+
+  > **Dispatch failed** — The uploaded files were rejected as defective. CSV header must be
+  > exactly: timestamp,pv_power_kw,market_price_eur_per_mwh
+
+  and the place of the result says **No result**.
+- Choosing another file after a run keeps the result, under a notice that names the files it
+  was run with:
+
+  > The files selected above have changed since this run. The result is that of
+  > scenario.json and hourly.csv.
+
+## There is no export
 
 There is no download button, no "save result", and no copy-to-clipboard anywhere on the
 page. The result exists only in the browser until you navigate away. To keep a result, use
@@ -91,25 +107,6 @@ the CLI, or post to the API yourself and save the response.
 
 The tables can be selected and copied by hand, at two decimal places and up to 1,000 rows.
 That is the entire export story.
-
-### A failed run leaves the previous result on screen
-
-This one can mislead, and is worth stating plainly.
-
-Uploading a defective file after a successful run updates the status panel to an error:
-
-> **Dispatch failed** — The uploaded files were rejected as defective. CSV header must be
-> exactly: timestamp,pv_power_kw,market_price_eur_per_mwh
-
-but the results block below it is **not cleared, hidden, or dimmed**. Verified after a
-deliberate failure: the NPV card still read `-3,818,737 EUR`, the charts still showed 25
-table rows, and the result header still named the previous scenario — all at full opacity,
-with no visual distinction of any kind. The only indication that these numbers belong to a
-different file is the status panel above them.
-
-A user who scrolls past the status line, or who does not notice the change, will read the
-old scenario's economics as the new one's. When you use the page, after any failure,
-**reload before reading anything**.
 
 ## When to use which interface
 
