@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ## [Unreleased]
 
+### Added
+
+- the version of NumPy, and the name and version of the BLAS that it was built with, in `summary.json`, `sensitivity.json`, the answer of the API, and the Excel workbook. A new wheel of NumPy can bring another BLAS, and nothing in a result said which one it came from.
+
 ### Fixed
 
 - `pv-bess run` and `pv-bess sensitivity` check the output directory before they solve anything. They refused to overwrite earlier results only after the solve, so the work was thrown away. An `--output` that names a file is refused at the start as well, with a reason.

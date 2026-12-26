@@ -28,6 +28,7 @@ from pv_bess.models import (
     IntervalInput,
     Scenario,
 )
+from pv_bess.provenance import numpy_build
 from pv_bess.sensitivity import (
     SensitivityResult,
     SensitivityRun,
@@ -677,6 +678,7 @@ def write_results(
             "interface_version": dispatch.solver_interface_version,
             "backend_name": dispatch.solver_backend_name,
             "backend_version": dispatch.solver_backend_version,
+            **numpy_build(),
             "requested_relative_mip_gap": dispatch.requested_relative_mip_gap,
             "time_limit_seconds_per_phase": dispatch.time_limit_seconds_per_phase,
             "phases": {
@@ -757,6 +759,7 @@ def write_sensitivity_results(
             "interface_version": result.solver_interface_version,
             "backend_name": result.solver_backend_name,
             "backend_version": result.solver_backend_version,
+            **numpy_build(),
             "requested_relative_mip_gap": result.requested_relative_mip_gap,
             "time_limit_seconds_per_phase": result.time_limit_seconds_per_phase,
         },

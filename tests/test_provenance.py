@@ -9,9 +9,12 @@ from dataclasses import fields, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
+
+import numpy as np
 
 from pv_bess.io import load_scenario
-from pv_bess.provenance import analysis_sha256, scenario_sha256
+from pv_bess.provenance import analysis_sha256, numpy_build, scenario_sha256
 
 SAMPLE = Path(__file__).resolve().parents[1] / "sample-data" / "scenario.json"
 
@@ -147,6 +150,29 @@ class InputHashTests(unittest.TestCase):
                 changed = replace(self.scenario, intervals=intervals)
                 self.assertNotEqual(scenario_sha256(changed), self.dispatch_hash)
                 self.assertNotEqual(analysis_sha256(changed, self.assumptions), self.analysis_hash)
+
+    def test_the_build_of_numpy_is_the_one_that_it_reports(self) -> None:
+        blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]
+        self.assertEqual(
+            numpy_build(),
+            {
+                "numpy_version": np.__version__,
+                "numpy_blas_name": blas["name"],
+                "numpy_blas_version": blas["version"],
+            },
+        )
+
+    def test_a_numpy_that_does_not_say_its_blas_is_no_error(self) -> None:
+        for config in ({}, {"Build Dependencies": {}}, {"Build Dependencies": {"blas": {}}}):
+            with self.subTest(config=config), patch.object(np, "show_config", return_value=config):
+                self.assertEqual(
+                    numpy_build(),
+                    {
+                        "numpy_version": np.__version__,
+                        "numpy_blas_name": None,
+                        "numpy_blas_version": None,
+                    },
+                )
 
 
 if __name__ == "__main__":  # pragma: no cover

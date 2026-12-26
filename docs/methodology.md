@@ -137,4 +137,4 @@ NPV is `-1,000 + (990.00 + 950.40 + 910.80 + 871.20) = EUR 2,722.40`. The repres
 
 ## Solver evidence
 
-Every summary records a canonical dispatch-input hash and a second hash covering the dispatch plus every financial assumption. It also records schema version, scientific model version, SciPy interface version, HiGHS backend version when the installed SciPy build exposes it, both phase statuses, requested and achieved relative MIP gap, and the per-phase time limit. A result is published only when the economic phase returned a schedule and every post-solve invariant holds.
+Every summary records a canonical dispatch-input hash and a second hash covering the dispatch plus every financial assumption. It also records schema version, scientific model version, SciPy interface version, HiGHS backend version when the installed SciPy build exposes it, NumPy's version with the name and version of the BLAS that it was built with, both phase statuses, requested and achieved relative MIP gap, and the per-phase time limit. A result is published only when the economic phase returned a schedule and every post-solve invariant holds.

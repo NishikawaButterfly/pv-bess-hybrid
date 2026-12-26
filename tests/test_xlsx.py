@@ -72,6 +72,12 @@ class ExportXlsxCommandTests(unittest.TestCase):
             self.assertEqual(
                 items["Analysis input SHA-256"][0], self.summary["analysis_input_sha256"]
             )
+            solver = self.summary["solver"]
+            self.assertEqual(
+                items["NumPy"][0],
+                f"{solver['numpy_version']} with {solver['numpy_blas_name']} "
+                f"{solver['numpy_blas_version']}",
+            )
             npv_value, npv_unit = items["Net present value"]
             self.assertAlmostEqual(npv_value, -3_818_737.07961859)
             self.assertEqual(npv_unit, "EUR")
@@ -311,6 +317,7 @@ class ExportXlsxCommandTests(unittest.TestCase):
                 payload["financial_summary"][key] = None
             payload["dispatch_summary"]["curtailment_reduction_fraction"] = None
             payload["solver"]["backend_version"] = None
+            payload["solver"]["numpy_blas_version"] = None
             for phase in payload["solver"]["phases"].values():
                 phase["achieved_relative_mip_gap"] = None
             summary_path.write_text(json.dumps(payload), encoding="utf-8")
@@ -323,6 +330,19 @@ class ExportXlsxCommandTests(unittest.TestCase):
             self.assertEqual(items["Curtailment reduction"][0], "n/a")
             self.assertEqual(items["Economic phase achieved MIP gap"][0], "n/a")
             self.assertTrue(str(items["Backend"][0]).endswith("unknown"))
+            name = payload["solver"]["numpy_blas_name"]
+            self.assertTrue(str(items["NumPy"][0]).endswith(f" with {name} of unknown version"))
+
+    @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
+    def test_a_run_of_0_2_0_has_no_build_of_numpy(self) -> None:
+        from openpyxl import load_workbook
+
+        solver = {key: value for key, value in self.summary["solver"].items() if "numpy" not in key}
+        with tempfile.TemporaryDirectory() as directory:
+            run_copy = self._changed_run(directory, solver=solver)
+            target = Path(directory) / "report.xlsx"
+            self.assertEqual(self._export(run_copy, target), 0)
+            self.assertNotIn("NumPy", self._summary_items(load_workbook(target)["Summary"]))
 
     @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
     def test_capacity_fade_section_renders_when_present(self) -> None:

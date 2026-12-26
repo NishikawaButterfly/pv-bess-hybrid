@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+import numpy as np
+
 from pv_bess.dispatch import optimize_dispatch
 from pv_bess.finance import evaluate_financials
 from pv_bess.io import (
@@ -59,6 +61,10 @@ class InputOutputTests(unittest.TestCase):
             self.assertEqual(payload["solver"]["phases"]["economic"]["status"], "optimal")
             self.assertEqual(payload["solver"]["phases"]["refinement"]["status"], "optimal")
             self.assertRegex(payload["solver"]["backend_version"], r"^\d+\.\d+")
+            blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]
+            self.assertEqual(payload["solver"]["numpy_version"], np.__version__)
+            self.assertEqual(payload["solver"]["numpy_blas_name"], blas["name"])
+            self.assertEqual(payload["solver"]["numpy_blas_version"], blas["version"])
             self.assertEqual(len(dispatch_path.read_text(encoding="utf-8").splitlines()), 25)
             with dispatch_path.open(encoding="utf-8", newline="") as handle:
                 first_row = next(csv.DictReader(handle))

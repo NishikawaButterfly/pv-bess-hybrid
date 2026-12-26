@@ -47,6 +47,12 @@ one of them.
 `summary.json` and returned by `/health`. A different HiGHS build can select a different
 optimal vertex when several are tied.
 
+**NumPy and its BLAS.** `summary.json` and `sensitivity.json` have `numpy_version`,
+`numpy_blas_name`, and `numpy_blas_version` in their `solver` block. The BLAS is the library
+that NumPy was built with for its products. It can change with a patch release of NumPy, and
+another BLAS can add the same numbers in another order, which moves the last digits. The three
+values are what `numpy.show_config()` reports, and `null` where it does not say.
+
 **The model version.** `dispatch-milp-1.1` identifies the formulation. Since `1.0`, PV is no
 longer curtailed at a price of zero when the grid can take it, and a different schedule can
 win among those that tie.
@@ -86,16 +92,17 @@ In descending order of likelihood:
 | Change | Dispatch hash | Result |
 | --- | --- | --- |
 | Any input value | changes | changes |
-| Scenario `name` | changes | unchanged |
+| Scenario `name` | unchanged | unchanged |
 | Dataset metadata text | changes | unchanged |
 | Financial assumptions | unchanged | financials change |
 | Fade parameters | unchanged | financials change |
 | SciPy or HiGHS version | unchanged | may change among tied optima |
+| NumPy or BLAS version | unchanged | may change in the last digits |
 | `--mip-gap`, `--time-limit` | unchanged | should not change; verify that both phases are `optimal`, and the achieved gap |
 | Platform, CPU, thread count | unchanged | may change among tied optima |
 
 The rows where the hash is unchanged but the result can move are the ones worth guarding
-against. Recording the solver versions alongside the hash covers them.
+against. The versions recorded alongside the hash say which of them can apply.
 
 ## The published anchors
 
@@ -120,8 +127,8 @@ guarantee.
 The minimum for a number you expect to defend:
 
 1. Both hashes.
-2. The `solver` block from `summary.json` — interface version, backend version, both phase
-   statuses, and both achieved MIP gaps.
+2. The `solver` block from `summary.json` — the versions of the interface, the backend, NumPy
+   and its BLAS, both phase statuses, and both achieved MIP gaps.
 3. `model_version` and `schema_version`.
 4. The scenario file and its CSV, archived together.
 5. The `annualization_factor` and what period it scales, in words.

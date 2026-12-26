@@ -154,6 +154,12 @@ def _populate_summary_sheet(sheet: Any, summary: dict[str, Any]) -> None:
     writer.section("Solver")
     writer.item("Interface", f"{solver['interface_name']} {solver['interface_version']}")
     writer.item("Backend", f"{solver['backend_name']} {solver['backend_version'] or 'unknown'}")
+    if "numpy_version" in solver:  # Runs of 0.2.0 do not say it.
+        blas = (
+            f"{solver['numpy_blas_name'] or 'a BLAS'} "
+            f"{solver['numpy_blas_version'] or 'of unknown version'}"
+        )
+        writer.item("NumPy", f"{solver['numpy_version']} with {blas}")
     writer.item(
         "Requested relative MIP gap",
         solver["requested_relative_mip_gap"],

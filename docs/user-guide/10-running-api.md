@@ -62,7 +62,7 @@ A 200 response carries the whole `summary.json` payload plus one addition:
 | --- | --- |
 | `dispatch_input_sha256`, `analysis_input_sha256` | Provenance hashes |
 | `scenario_name`, `schema_version`, `model_version`, `generated_at_utc` | Run identity |
-| `solver` | Interface and backend versions, requested gap, per-phase status |
+| `solver` | Versions of the interface, the backend, NumPy and its BLAS; requested gap, per-phase status |
 | `units` | The unit of every reported quantity |
 | `inputs` | The inputs of the run, except the values of the series |
 | `dispatch_summary` | The dispatch KPIs |

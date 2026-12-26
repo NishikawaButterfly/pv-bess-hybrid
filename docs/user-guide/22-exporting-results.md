@@ -17,7 +17,7 @@ belong together and both carry both provenance hashes.
 | `scenario_name`, `schema_version`, `model_version` | Run identity |
 | `dispatch_input_sha256`, `analysis_input_sha256` | Provenance |
 | `inputs` | Everything that the run was given except the series itself: see [below](#the-inputs-travel-with-the-results) |
-| `solver` | Interface and backend versions, requested gap, per-phase status, message, achieved gap, objective |
+| `solver` | Versions of the interface, the backend, NumPy and its BLAS; requested gap, per-phase status, message, achieved gap, objective |
 | `units` | The unit of every reported quantity |
 | `dispatch_summary` | 15 dispatch KPIs |
 | `financial_summary` | Cash flows, NPV, IRR, both paybacks, LCOS, `warnings`, and `capacity_fade` when configured |
