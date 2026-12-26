@@ -24,6 +24,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - two buttons on the page that download the run it shows, as the `summary.json` and `dispatch.csv` of the command line. The CSV is that file byte for byte. The result of the page was gone when the page was closed;
 
+- `pv-bess compare`, which puts two or more completed runs side by side: the inputs that differ, every result, and its change from the first run, as `comparison.json` and `comparison.csv`. It warns when the runs come from different versions of the model, cover different lengths of time, or have the same inputs;
+
 - `tools/benchmark_dispatch.py`, which prints the results of `docs/benchmarks.md`: how long the optimizer takes for horizons of up to a year, how many linear and integer solves it needs, and what each phase proves;
 
 ### Changed

@@ -553,6 +553,27 @@ def _publish_text_pair(
                 discard(target, temporary_path)
 
 
+DISPATCH_CSV_COLUMNS = (
+    "dispatch_input_sha256",
+    "analysis_input_sha256",
+    "timestamp",
+    "interval_hours",
+    "pv_power_kw",
+    "market_price_eur_per_mwh",
+    "pv_export_kw",
+    "pv_charge_kw",
+    "grid_charge_kw",
+    "battery_export_kw",
+    "grid_export_kw",
+    "curtailed_pv_kw",
+    "soc_start_kwh",
+    "soc_end_kwh",
+    "market_value_eur",
+    "degradation_cost_eur",
+    "net_operating_value_eur",
+)
+
+
 def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -> str:
     """The dispatch.csv of one run: every interval, carrying both input hashes.
 
@@ -560,27 +581,8 @@ def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -
     from here, so a retained schedule is the file a standalone run writes.
     """
 
-    fieldnames = [
-        "dispatch_input_sha256",
-        "analysis_input_sha256",
-        "timestamp",
-        "interval_hours",
-        "pv_power_kw",
-        "market_price_eur_per_mwh",
-        "pv_export_kw",
-        "pv_charge_kw",
-        "grid_charge_kw",
-        "battery_export_kw",
-        "grid_export_kw",
-        "curtailed_pv_kw",
-        "soc_start_kwh",
-        "soc_end_kwh",
-        "market_value_eur",
-        "degradation_cost_eur",
-        "net_operating_value_eur",
-    ]
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8", newline="") as buffer:
-        writer = csv.DictWriter(buffer, fieldnames=fieldnames, lineterminator="\n")
+        writer = csv.DictWriter(buffer, fieldnames=DISPATCH_CSV_COLUMNS, lineterminator="\n")
         writer.writeheader()
         for item in dispatch.intervals:
             writer.writerow(

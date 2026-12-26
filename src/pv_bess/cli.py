@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
+from pv_bess.comparison import compare_runs, write_comparison
 from pv_bess.dispatch import DispatchOptimizationError, optimize_dispatch
 from pv_bess.finance import (
     annualization_warnings,
@@ -69,6 +70,13 @@ def _parser() -> argparse.ArgumentParser:
     export_xlsx.add_argument("--input", type=Path, required=True)
     export_xlsx.add_argument("--output", type=Path, required=True)
     export_xlsx.add_argument("--force", action="store_true")
+
+    compare = subparsers.add_parser(
+        "compare", help="list the inputs that differ between runs, and their results side by side"
+    )
+    compare.add_argument("--input", type=Path, nargs="+", required=True, metavar="RUN_DIRECTORY")
+    compare.add_argument("--output", type=Path, required=True)
+    compare.add_argument("--force", action="store_true")
     return parser
 
 
@@ -140,12 +148,28 @@ def _export_xlsx(input_directory: Path, output_path: Path, *, force: bool) -> in
     return 0
 
 
+def _compare(directories: Sequence[Path], output: Path, *, force: bool) -> int:
+    try:
+        comparison = compare_runs(directories)
+        json_path, csv_path = write_comparison(output, comparison, force=force)
+    except (FileExistsError, ValueError) as exc:
+        _fail(str(exc))
+    _print_warnings(comparison["warnings"])
+    for run in comparison["runs"]:
+        _print_warnings([f"{run['label']}: {warning}" for warning in run["warnings"]])
+    print(f"comparison_json: {json_path}")
+    print(f"comparison_csv: {csv_path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "serve":
         return _serve(args.host, args.port)
     if args.command == "export-xlsx":
         return _export_xlsx(args.input, args.output, force=args.force)
+    if args.command == "compare":
+        return _compare(args.input, args.output, force=args.force)
     try:
         scenario, financial_assumptions = load_scenario(args.scenario)
         # The financial layer's input-only refusals are decidable here, so no

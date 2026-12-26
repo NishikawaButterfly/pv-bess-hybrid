@@ -30,6 +30,10 @@ flowchart LR
 | `dispatch.py` | MILP construction, solve, invariant checks, and operating KPIs | financial assumptions or presentation |
 | `finance.py` | cash flows and investment metrics | dispatch decisions |
 | `io.py` | bounded input and failure-safe paired result publication | business formulas |
+| `sensitivity.py` | variants of one scenario, one parameter at a time | another way to calculate a run |
+| `run_files.py` | reading a published run and checking that its two files belong together | writing them |
+| `comparison.py` | the inputs that differ between published runs, and their results side by side | a solve or a new figure |
+| `xlsx.py` (optional) | the workbook of a published run | calculations |
 | `cli.py` | user-facing orchestration and exit behavior | duplicated calculations |
 | `api.py` (optional) | HTTP transport for the same orchestration under `/api/v1` | calculations or validation rules |
 

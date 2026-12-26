@@ -17,10 +17,10 @@ The kernel needs only NumPy and SciPy. The HTTP API and the Excel export are opt
 extras (`requirements-api.txt`, `requirements-xlsx.txt`), and neither is imported unless
 you use it.
 
-## The five subcommands
+## The six subcommands
 
 ```text
-pv-bess [-h] {validate,run,sensitivity,serve,export-xlsx} ...
+pv-bess [-h] {validate,run,sensitivity,serve,export-xlsx,compare} ...
 ```
 
 | Subcommand | Purpose |
@@ -30,6 +30,7 @@ pv-bess [-h] {validate,run,sensitivity,serve,export-xlsx} ...
 | `sensitivity` | Rerun one scenario across one-at-a-time variants |
 | `serve` | Start the optional HTTP API |
 | `export-xlsx` | Re-read a completed run directory as an Excel workbook |
+| `compare` | Put completed runs side by side: the inputs that differ and the results |
 
 ## Validate first
 
