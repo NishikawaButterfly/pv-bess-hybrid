@@ -11,7 +11,6 @@ and column widths. Charts and semantic colors are deliberately absent.
 from __future__ import annotations
 
 import csv
-import json
 import os
 import tempfile
 from collections.abc import Sequence
@@ -23,8 +22,9 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.exceptions import IllegalCharacterError
 
-from pv_bess.io import _MAX_INTERVALS, ScenarioFileError, _read_bounded_text
+from pv_bess.io import _MAX_INTERVALS, ScenarioFileError, _json_value, _read_bounded_text
 
 _CREATOR = "pv-bess-hybrid"
 _MAX_SUMMARY_BYTES = 5_000_000
@@ -107,8 +107,8 @@ def load_run_directory(directory: str | Path) -> tuple[dict[str, Any], list[dict
     run_directory = Path(directory).resolve()
     summary_text = _read_results_text(run_directory / "summary.json", _MAX_SUMMARY_BYTES)
     try:
-        summary = json.loads(summary_text)
-    except json.JSONDecodeError as exc:
+        summary = _json_value(summary_text)
+    except ValueError as exc:
         raise ResultsFileError(f"invalid summary JSON: {exc}") from exc
     if not isinstance(summary, dict):
         raise ResultsFileError("summary.json must contain a JSON object")
@@ -119,7 +119,15 @@ def load_run_directory(directory: str | Path) -> tuple[dict[str, Any], list[dict
         raise ResultsFileError(f"summary.json is missing required key {exc}") from exc
 
     dispatch_text = _read_results_text(run_directory / "dispatch.csv", _MAX_DISPATCH_BYTES)
-    reader = csv.DictReader(dispatch_text.splitlines())
+    try:
+        rows = _dispatch_rows(dispatch_text, dispatch_hash, analysis_hash)
+    except csv.Error as exc:
+        raise ResultsFileError(f"invalid dispatch.csv: {exc}") from exc
+    return summary, rows
+
+
+def _dispatch_rows(text: str, dispatch_hash: Any, analysis_hash: Any) -> list[dict[str, str]]:
+    reader = csv.DictReader(text.splitlines())
     if reader.fieldnames is None or tuple(reader.fieldnames) != _DISPATCH_CSV_COLUMNS:
         raise ResultsFileError(
             "dispatch.csv header must be exactly: " + ",".join(_DISPATCH_CSV_COLUMNS)
@@ -142,7 +150,19 @@ def load_run_directory(directory: str | Path) -> tuple[dict[str, Any], list[dict
         rows.append(row)
     if not rows:
         raise ResultsFileError("dispatch.csv contains no interval rows")
-    return summary, rows
+    return rows
+
+
+def _write_text(cell: Any, text: str) -> None:
+    """Write a text as it is: openpyxl takes ``=1+1`` for a formula and ``#REF!`` for an error."""
+
+    try:
+        cell.value = text
+    except IllegalCharacterError as exc:
+        raise ResultsFileError(f"the run has a text that a workbook cannot hold: {text!r}") from exc
+    cell.data_type = "s"
+    if text.startswith(("=", "+", "-", "@")):
+        cell.quotePrefix = True
 
 
 class _SheetWriter:
@@ -167,7 +187,7 @@ class _SheetWriter:
         self._sheet.cell(row=self.next_row(), column=1, value=title).font = _BOLD_FONT
 
     def note(self, text: str) -> None:
-        self._sheet.cell(row=self.next_row(), column=1, value=text)
+        _write_text(self._sheet.cell(row=self.next_row(), column=1), text)
 
     def item(
         self,
@@ -180,6 +200,8 @@ class _SheetWriter:
         self._sheet.cell(row=row, column=1, value=label)
         if value is None:
             self._sheet.cell(row=row, column=2, value="n/a")
+        elif isinstance(value, str):
+            _write_text(self._sheet.cell(row=row, column=2), value)
         else:
             cell = self._sheet.cell(row=row, column=2, value=value)
             if number_format is not None:
@@ -325,7 +347,7 @@ def _populate_dispatch_sheet(sheet: Any, dispatch_rows: Sequence[dict[str, str]]
     writer.header(*(header for _, header, _ in _DISPATCH_COLUMNS))
     for line_number, row in enumerate(dispatch_rows, start=2):
         excel_row = writer.next_row()
-        sheet.cell(row=excel_row, column=1, value=row["timestamp"])
+        _write_text(sheet.cell(row=excel_row, column=1), row["timestamp"])
         for column, (field, _, number_format) in enumerate(_DISPATCH_COLUMNS[1:], start=2):
             cell = sheet.cell(row=excel_row, column=column, value=_float(row, field, line_number))
             cell.number_format = number_format

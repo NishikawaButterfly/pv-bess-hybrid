@@ -36,6 +36,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - a defective file is refused with a reason where it used to end in a traceback, or in a 500 from the API: JSON that is nested too deeply, a CSV field above 131,072 characters, a time outside the years 1 to 9999 in UTC, and half of a surrogate pair in a text of the scenario. Control characters in those texts, such as a line break or a tab, used to be accepted and are refused now;
 
+- the Excel export writes the texts of a run as texts. A scenario name that begins with `=` became a formula, so the workbook of a scenario from somebody else could hold a link or a calculation of theirs. A damaged run directory is refused with a reason where it used to end in a traceback;
+
 - the API refuses a request above 26 MB while it arrives. It used to write the whole upload to disk before it checked the size. It also reads both files in memory, so a `time_series_csv` that the server cannot use as a file name no longer ends in a 500, and no answer names a directory of the server. The `api` extra now needs FastAPI 0.164 or later;
 
 - a run could end with the error `battery charges and discharges simultaneously` although the solver had found a schedule. An integer solve takes a direction of 0.9999999 for 1, which leaves room for a flow of up to a few watts in the other direction, and the check after the solve refuses that. The flows are now solved again with the directions rounded to 0 and 1;
