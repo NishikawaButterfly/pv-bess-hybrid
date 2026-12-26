@@ -44,9 +44,9 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - the web page takes the earlier result away when a run starts, so a run that fails or takes long no longer leaves the figures of another file on screen under its status. After another file is chosen, a result says which files it was run with. The page is now also tested in a real browser;
 
-- a defective file is refused with a reason where it used to end in a traceback, or in a 500 from the API: JSON that is nested too deeply, a CSV field above 131,072 characters, a time outside the years 1 to 9999 in UTC, and half of a surrogate pair in a text of the scenario. Control characters in those texts, such as a line break or a tab, used to be accepted and are refused now;
+- a defective file is refused with a reason where it used to end in a traceback, or in a 500 from the API: JSON that is nested too deeply, a whole number of 400 digits, which no float can hold, a CSV field above 131,072 characters, a time outside the years 1 to 9999 in UTC, and half of a surrogate pair in a text of the scenario. Control characters in those texts, such as a line break or a tab, used to be accepted and are refused now;
 
-- the Excel export writes the texts of a run as texts. A scenario name that begins with `=` became a formula, so the workbook of a scenario from somebody else could hold a link or a calculation of theirs. A damaged run directory is refused with a reason where it used to end in a traceback;
+- the Excel export writes the texts of a run as texts. A scenario name that begins with `=` became a formula, so the workbook of a scenario from somebody else could hold a link or a calculation of theirs. A damaged run directory is refused with a reason where it used to end in a traceback, or in an empty cell where a figure was `NaN`;
 
 - the API refuses a request above 26 MB while it arrives. It used to write the whole upload to disk before it checked the size. It also reads both files in memory, so a `time_series_csv` that the server cannot use as a file name no longer ends in a 500, and no answer names a directory of the server. The `api` extra now needs FastAPI 0.164 or later;
 
