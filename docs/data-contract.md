@@ -12,7 +12,7 @@ The root object requires:
 - `grid`: import/export limits and grid-charging feature flag;
 - `financial`: explicit project and annualization assumptions.
 
-Unknown properties and duplicate keys are rejected at every JSON object level. This prevents misspelled assumptions from falling back silently. Additive contract changes require a schema update and coordinated reader change; incompatible changes require a new schema version.
+Texts must not contain control characters, such as a line break or a tab, or half of a surrogate pair. Unknown properties and duplicate keys are rejected at every JSON object level. This prevents misspelled assumptions from falling back silently. Additive contract changes require a schema update and coordinated reader change; incompatible changes require a new schema version.
 
 ## Time-series CSV
 
@@ -80,6 +80,8 @@ A warning never changes a calculated value, never changes either provenance hash
 | --- | ---: |
 | Scenario JSON | 1 MB |
 | Time-series CSV | 25 MB |
+| One field of the CSV | 131,072 characters |
+| Request to the API, with both files | 26 MB |
 | Intervals | 100,000 |
 | Interval duration | 24 hours |
 | Default solve time | 60 seconds |

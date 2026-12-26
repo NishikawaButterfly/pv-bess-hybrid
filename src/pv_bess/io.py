@@ -14,6 +14,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from unicodedata import category
 
 from pv_bess.models import (
     SCHEMA_VERSION,
@@ -81,9 +82,20 @@ class ScenarioFileError(ValueError):
     """Raised when a scenario file is unsafe, malformed, or unsupported."""
 
 
+def _is_plain_text(text: str) -> bool:
+    """Whether a text has no control characters and no half of a surrogate pair.
+
+    JSON can escape both. A half cannot be written as UTF-8, so no report could hold it.
+    """
+
+    return not any(category(character) in ("Cc", "Cs") for character in text)
+
+
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
+        if not _is_plain_text(key):
+            raise ScenarioFileError(f"invalid JSON key: {key!r}")
         if key in result:
             raise ScenarioFileError(f"duplicate JSON key: {key}")
         result[key] = value
@@ -109,6 +121,22 @@ def _read_bounded_text(path: Path, maximum_bytes: int) -> str:
         raise ScenarioFileError(f"cannot read {path} as UTF-8: {exc}") from exc
 
 
+def _decoded(content: bytes, name: str) -> str:
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeError as exc:
+        raise ScenarioFileError(f"{name} is not UTF-8 text: {exc}") from exc
+
+
+def _json_value(text: str) -> Any:
+    """Parse JSON text. A ``ValueError`` says why it cannot be read."""
+
+    try:
+        return json.loads(text, object_pairs_hook=_unique_json_object)
+    except RecursionError as exc:
+        raise ValueError("its values are nested too deeply") from exc
+
+
 def _mapping(value: Any, name: str) -> dict[str, Any]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise ScenarioFileError(f"{name} must be a JSON object")
@@ -119,7 +147,12 @@ def _required_string(mapping: dict[str, Any], key: str) -> str:
     value = mapping.get(key)
     if not isinstance(value, str) or not value.strip():
         raise ScenarioFileError(f"{key} must be a non-blank string")
-    return value.strip()
+    text = value.strip()
+    if not _is_plain_text(text):
+        raise ScenarioFileError(
+            f"{key} must not contain control characters or halves of surrogate pairs"
+        )
+    return text
 
 
 def _number(mapping: dict[str, Any], key: str, default: float | None = None) -> float:
@@ -160,9 +193,14 @@ def _resolve_companion(base_directory: Path, relative_name: str) -> Path:
     return resolved
 
 
-def _load_intervals(path: Path) -> tuple[IntervalInput, ...]:
-    text = _read_bounded_text(path, _MAX_TIME_SERIES_BYTES)
-    reader = csv.DictReader(text.splitlines())
+def _parse_intervals(text: str) -> tuple[IntervalInput, ...]:
+    try:
+        return _parse_csv(csv.DictReader(text.splitlines()))
+    except csv.Error as exc:
+        raise ScenarioFileError(f"invalid CSV: {exc}") from exc
+
+
+def _parse_csv(reader: csv.DictReader[str]) -> tuple[IntervalInput, ...]:
     if reader.fieldnames is None or tuple(reader.fieldnames) != _CSV_COLUMNS:
         raise ScenarioFileError("CSV header must be exactly: " + ",".join(_CSV_COLUMNS))
 
@@ -195,12 +233,35 @@ def load_scenario(path: str | Path) -> tuple[Scenario, FinancialAssumptions]:
     """Load a versioned JSON scenario and its sibling CSV without side effects."""
 
     scenario_path = Path(path).resolve()
+    return _parse_scenario(
+        _read_bounded_text(scenario_path, _MAX_SCENARIO_BYTES),
+        scenario_path.parent,
+        lambda companion: _read_bounded_text(companion, _MAX_TIME_SERIES_BYTES),
+    )
+
+
+def parse_scenario(scenario: bytes, time_series: bytes) -> tuple[Scenario, FinancialAssumptions]:
+    """Load a scenario from the contents of its two files.
+
+    ``time_series_csv`` must name a file inside the directory of the scenario, as for
+    ``load_scenario``, but no file is opened.
+    """
+
+    return _parse_scenario(
+        _decoded(scenario, "the scenario"),
+        Path.cwd(),
+        lambda _: _decoded(time_series, "the time series"),
+    )
+
+
+def _parse_scenario(
+    text: str, directory: Path, read_companion: Callable[[Path], str]
+) -> tuple[Scenario, FinancialAssumptions]:
     try:
-        payload = json.loads(
-            _read_bounded_text(scenario_path, _MAX_SCENARIO_BYTES),
-            object_pairs_hook=_unique_json_object,
-        )
-    except json.JSONDecodeError as exc:
+        payload = _json_value(text)
+    except ScenarioFileError:
+        raise
+    except ValueError as exc:
         raise ScenarioFileError(f"invalid scenario JSON: {exc}") from exc
     root = _mapping(payload, "scenario")
     _reject_unknown_keys(root, "scenario", _ROOT_KEYS)
@@ -217,7 +278,7 @@ def load_scenario(path: str | Path) -> tuple[Scenario, FinancialAssumptions]:
     _reject_unknown_keys(battery_data, "battery", _BATTERY_KEYS)
     _reject_unknown_keys(grid_data, "grid", _GRID_KEYS)
     _reject_unknown_keys(financial_data, "financial", _FINANCIAL_KEYS)
-    csv_path = _resolve_companion(scenario_path.parent, _required_string(root, "time_series_csv"))
+    csv_path = _resolve_companion(directory, _required_string(root, "time_series_csv"))
 
     try:
         dataset = DatasetMetadata(
@@ -271,7 +332,7 @@ def load_scenario(path: str | Path) -> tuple[Scenario, FinancialAssumptions]:
         )
         scenario = Scenario(
             name=_required_string(root, "name"),
-            intervals=_load_intervals(csv_path),
+            intervals=_parse_intervals(read_companion(csv_path)),
             battery=battery,
             grid=grid,
             dataset=dataset,
@@ -287,12 +348,12 @@ def load_sensitivity_spec(path: str | Path) -> SensitivitySpec:
     """Load a bounded one-at-a-time sensitivity spec without side effects."""
 
     spec_path = Path(path).resolve()
+    text = _read_bounded_text(spec_path, _MAX_SENSITIVITY_SPEC_BYTES)
     try:
-        payload = json.loads(
-            _read_bounded_text(spec_path, _MAX_SENSITIVITY_SPEC_BYTES),
-            object_pairs_hook=_unique_json_object,
-        )
-    except json.JSONDecodeError as exc:
+        payload = _json_value(text)
+    except ScenarioFileError:
+        raise
+    except ValueError as exc:
         raise SensitivitySpecError(f"invalid sensitivity spec JSON: {exc}") from exc
     return parse_sensitivity_spec(payload)
 

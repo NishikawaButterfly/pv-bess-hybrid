@@ -104,6 +104,8 @@ never meet them, but they explain the error if you do.
 | --- | ---: |
 | Scenario JSON | 1 MB |
 | Time-series CSV | 25 MB |
+| One field of the CSV | 131,072 characters |
+| Request to the API, with both files | 26 MB |
 | Intervals | 100,000 |
 | Interval duration | 24 hours |
 | Power | 1,000,000,000 kW |

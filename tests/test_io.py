@@ -9,8 +9,14 @@ from unittest.mock import patch
 
 from pv_bess.dispatch import optimize_dispatch
 from pv_bess.finance import evaluate_financials
-from pv_bess.io import ScenarioFileError, load_scenario, write_results
+from pv_bess.io import (
+    ScenarioFileError,
+    load_scenario,
+    load_sensitivity_spec,
+    write_results,
+)
 from pv_bess.models import FinancialAssumptions
+from pv_bess.sensitivity import SensitivitySpecError
 from tests.helpers import make_scenario
 
 
@@ -334,6 +340,60 @@ class InputOutputTests(unittest.TestCase):
                 (directory_path / "invalid.csv").write_text(csv_content, encoding="utf-8")
                 with self.assertRaisesRegex(ScenarioFileError, message):
                     load_scenario(scenario_path)
+
+    def test_a_file_that_cannot_be_read_is_refused_with_a_reason(self) -> None:
+        scenario = self.sample.read_text(encoding="utf-8")
+        header = "timestamp,pv_power_kw,market_price_eur_per_mwh\n"
+        before_year_1 = "".join(f"0001-01-01T0{hour}:00:00+14:00,0,10\n" for hour in range(2))
+        cases = (
+            ("JSON nested too deeply", "[" * 900_000, header, "invalid scenario JSON"),
+            (
+                "an integer of 5,000 digits",
+                scenario.replace("20000", "1" * 5_000),
+                header,
+                "invalid scenario JSON",
+            ),
+            (
+                "half of a character in a name",
+                scenario.replace("Synthetic 5 MW", r"\ud800"),
+                header,
+                "name must not contain control characters",
+            ),
+            (
+                "a control character in a name",
+                scenario.replace("Synthetic 5 MW", r"\u0007"),
+                header,
+                "name must not contain control characters",
+            ),
+            (
+                "half of a character in a key",
+                scenario.replace('"capex_eur"', r'"\ud800"'),
+                header,
+                r"invalid JSON key: '\\ud800'",
+            ),
+            ("a long CSV header", scenario, "1" * 200_000, "invalid CSV: field larger"),
+            (
+                "a long CSV field",
+                scenario,
+                f"{header}2026-01-01T00:00:00Z,{'1' * 200_000},10\n",
+                "invalid CSV: field larger",
+            ),
+            ("a time before the year 1", scenario, header + before_year_1, "years 1 to 9999"),
+        )
+        for label, scenario_text, csv_text, message in cases:
+            with self.subTest(label), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "scenario.json"
+                path.write_text(scenario_text, encoding="utf-8")
+                (Path(directory) / "hourly.csv").write_text(csv_text, encoding="utf-8")
+                with self.assertRaisesRegex(ScenarioFileError, message):
+                    load_scenario(path)
+
+    def test_a_sensitivity_spec_nested_too_deeply_is_refused_with_a_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "spec.json"
+            path.write_text("[" * 90_000, encoding="utf-8")
+            with self.assertRaisesRegex(SensitivitySpecError, "invalid sensitivity spec JSON"):
+                load_sensitivity_spec(path)
 
     def test_z_timestamps_and_implicit_terminal_soc_are_supported(self) -> None:
         payload = json.loads(self.sample.read_text(encoding="utf-8"))

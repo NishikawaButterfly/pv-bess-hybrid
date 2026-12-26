@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import unittest
 import unittest.mock
 from importlib.util import find_spec
 from pathlib import Path
+from typing import Any
 
 from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION
 
@@ -153,6 +155,10 @@ class ApiTests(unittest.TestCase):
             ),
             ("wrong CSV header", None, b"a,b,c\n1,2,3\n", "header must be exactly"),
             ("invalid CSV row", None, header + b"not-a-timestamp,0,10\n", "invalid CSV row 2"),
+            ("JSON nested too deeply", b"[" * 900_000, None, "invalid scenario JSON"),
+            ("scenario in UTF-16", "{}".encode("utf-16"), None, "the scenario is not UTF-8 text"),
+            ("CSV in UTF-16", None, "a,b".encode("utf-16"), "the time series is not UTF-8 text"),
+            ("long CSV field", None, header + b"1" * 200_000, "invalid CSV: field larger"),
         )
         for label, scenario_bytes, time_series_bytes, message in cases:
             with self.subTest(label):
@@ -162,6 +168,18 @@ class ApiTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(message, response.json()["detail"])
+
+    def test_the_declared_name_of_the_csv_is_checked_but_no_such_file_is_made(self) -> None:
+        payload = json.loads(self.sample.read_text(encoding="utf-8"))
+        for name in ("a" * 300 + ".csv", ".", "scenario.json/prices.csv", "prices?.csv"):
+            with self.subTest(name[:30]):
+                payload["time_series_csv"] = name
+                response = self.client.post(
+                    "/api/v1/dispatch",
+                    files=self._files(json.dumps(payload).encode("utf-8")),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.json()["dispatch_intervals"]), 24)
 
     def test_bad_scenario_value_is_rejected_with_422(self) -> None:
         payload = json.loads(self.sample.read_text(encoding="utf-8"))
@@ -192,6 +210,62 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 413)
         self.assertIn("exceeds", response.json()["detail"])
+
+    def _send_in_pieces(self, content: bytes, *, declared: bool) -> tuple[int, int]:
+        """Send a CSV in pieces of 1 MB; return the status and how many the API took."""
+
+        upload = self.client.build_request(
+            "POST", "/api/v1/dispatch", files=self._files(time_series_bytes=content)
+        )
+        body = upload.read()
+        pieces = [body[start : start + 1_000_000] for start in range(0, len(body), 1_000_000)]
+        headers = {"content-type": upload.headers["content-type"]}
+        if declared:
+            headers["content-length"] = str(len(body))
+        taken = 0
+        status = 0
+
+        async def receive() -> dict[str, Any]:
+            nonlocal taken
+            taken += 1
+            more = taken < len(pieces)
+            return {"type": "http.request", "body": pieces[taken - 1], "more_body": more}
+
+        async def send(message: dict[str, Any]) -> None:
+            nonlocal status
+            status = message.get("status", status)
+
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/dispatch",
+            "query_string": b"",
+            "headers": [(key.encode(), value.encode()) for key, value in headers.items()],
+        }
+        asyncio.run(create_app()(scope, receive, send))
+        return status, taken
+
+    def test_an_upload_far_above_the_limits_is_refused_before_it_has_arrived(self) -> None:
+        # The files of a form are written to disk as they arrive, before the endpoint runs.
+        content = b"1" * 60_000_000
+
+        self.assertEqual(self._send_in_pieces(content, declared=True), (413, 0))
+        status, taken = self._send_in_pieces(content, declared=False)
+        self.assertEqual(status, 413)
+        self.assertLessEqual(taken, 28)
+
+    def test_a_request_within_the_limits_of_its_files_is_not_too_large(self) -> None:
+        # Both files are at their limit, and the run is refused for the content of the CSV.
+        response = self.client.post(
+            "/api/v1/dispatch",
+            files=self._files(
+                scenario_bytes=self.sample.read_bytes().ljust(1_000_000),
+                time_series_bytes=b"a\n".ljust(25_000_000),
+            ),
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("CSV header must be exactly", response.json()["detail"])
 
     def test_missing_upload_is_rejected_with_422(self) -> None:
         files = self._files()

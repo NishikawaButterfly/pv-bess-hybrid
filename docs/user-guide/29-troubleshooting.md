@@ -14,6 +14,7 @@ noted.
 | `invalid CSV row N: pv_power_kw must be greater than or equal to zero` | Negative PV, often night-time self-consumption | Clamp to zero |
 | `invalid CSV row N: timestamp must include an explicit UTC offset` | Naive timestamp | Add `+00:00` or `Z` to every row |
 | `invalid CSV row N: row contains more fields than the declared header` | Extra column, or an unquoted comma | Remove the extra field |
+| `invalid CSV: field larger than field limit (131072)` | A quote that is never closed, or a file that is not a CSV | Remove the quotes: no field needs them |
 | `timestamps must have a uniform interval with no gaps` | Missing row, or a DST spring-forward in local time | Fill the gap; carry real UTC offsets across DST |
 | `timestamps must be strictly increasing` | Unsorted rows, or a DST fall-back duplicate | Sort; use real offsets |
 | `at least two intervals are required to infer interval duration` | Single data row | Provide at least two |
@@ -31,10 +32,12 @@ noted.
 | `duplicate JSON key: name` | Same key twice | Remove the duplicate |
 | `schema_version must be '1.0'; received '1.1'` | Wrong version | Set the string `"1.0"` |
 | `invalid scenario JSON: Illegal trailing comma ...` | Malformed JSON | Fix at the reported line and column |
+| `invalid scenario JSON: its values are nested too deeply` | Not a scenario, or a damaged file | Start again from the sample |
 | `scenario must be a JSON object` | Top level is an array or scalar | Wrap in an object |
 | `energy_capacity_kwh must be a JSON number` | Number quoted as a string | Remove the quotes |
 | `project_life_years must be a JSON integer` | `15.0` instead of `15` | Use an integer literal |
 | `source must be a non-blank string` | Empty provenance field | Fill it in |
+| `name must not contain control characters or halves of surrogate pairs` | A line break or a tab (`\n`, `\t`), or an escape such as `\ud800` alone | Remove it |
 | `the current model supports EUR market and financial inputs only` | Non-EUR currency | Convert everything to EUR |
 | `time_series_csv must be a relative path` | Absolute path | Use a path relative to the scenario file |
 | `time_series_csv must stay inside the scenario directory` | `../` in the path | Move the CSV beside the scenario |

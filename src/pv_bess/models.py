@@ -219,7 +219,10 @@ class Scenario:
         if len(self.intervals) < 2:
             raise ValueError("at least two intervals are required to infer interval duration")
 
-        utc_timestamps = [item.timestamp.astimezone(UTC) for item in self.intervals]
+        try:
+            utc_timestamps = [item.timestamp.astimezone(UTC) for item in self.intervals]
+        except OverflowError as exc:
+            raise ValueError("timestamps must be in the years 1 to 9999 in UTC") from exc
         expected_seconds = (utc_timestamps[1] - utc_timestamps[0]).total_seconds()
         if expected_seconds <= 0:
             raise ValueError("timestamps must be strictly increasing")

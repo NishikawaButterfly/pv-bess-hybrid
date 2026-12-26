@@ -21,13 +21,16 @@ from pv_bess.io import (
     _MAX_SCENARIO_BYTES,
     _MAX_TIME_SERIES_BYTES,
     ScenarioFileError,
-    load_scenario,
+    parse_scenario,
     write_results,
 )
 from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION, IntervalDispatch
 
 _READ_CHUNK_BYTES = 65_536
-_FALLBACK_TIME_SERIES_NAME = "time_series.csv"
+
+# The files of a form are taken in before the endpoint runs, so the framework has to bound
+# the request itself. The last term leaves room for the lines around the two files.
+_MAX_REQUEST_BYTES = _MAX_SCENARIO_BYTES + _MAX_TIME_SERIES_BYTES + 10_000
 
 
 def _resolve_web_directory() -> Path:
@@ -75,34 +78,6 @@ def _read_bounded_upload(upload: UploadFile, name: str, maximum_bytes: int) -> b
         chunks.append(chunk)
 
 
-def _staged_time_series_path(base_directory: Path, scenario_bytes: bytes) -> Path:
-    """Return where the uploaded CSV must be staged for ``load_scenario``.
-
-    The scenario's declared ``time_series_csv`` name is honored when it is a safe
-    relative path. Otherwise a placeholder name keeps staging total so that
-    ``load_scenario`` reports the original defect exactly as the CLI would.
-    """
-
-    fallback = base_directory / _FALLBACK_TIME_SERIES_NAME
-    try:
-        payload = json.loads(scenario_bytes.decode("utf-8-sig"))
-    except (UnicodeError, ValueError):
-        return fallback
-    if not isinstance(payload, dict):
-        return fallback
-    declared = payload.get("time_series_csv")
-    if not isinstance(declared, str) or not declared.strip():
-        return fallback
-    candidate = Path(declared.strip())
-    if candidate.is_absolute():
-        return fallback
-    resolved_base = base_directory.resolve()
-    resolved = (resolved_base / candidate).resolve()
-    if not resolved.is_relative_to(resolved_base):
-        return fallback
-    return resolved
-
-
 def _scenario_error_status_code(error: ScenarioFileError) -> int:
     """Map malformed files to 400 and well-formed files with bad values to 422.
 
@@ -140,33 +115,23 @@ def _interval_payload(item: IntervalDispatch) -> dict[str, Any]:
 
 
 def _run_uploaded_scenario(scenario_bytes: bytes, time_series_bytes: bytes) -> dict[str, Any]:
-    """Stage the uploads, run the CLI's exact pipeline, and return its summary.
+    """Run the CLI's exact pipeline on the uploads and return its summary.
 
     The CLI splits its output between summary.json and dispatch.csv; the web page
     needs both, so the per-interval series is added under ``dispatch_intervals``.
     """
 
-    with (
-        tempfile.TemporaryDirectory() as staging_directory,
-        tempfile.TemporaryDirectory() as results_directory,
-    ):
-        base = Path(staging_directory)
-        time_series_path = _staged_time_series_path(base, scenario_bytes)
-        time_series_path.parent.mkdir(parents=True, exist_ok=True)
-        time_series_path.write_bytes(time_series_bytes)
-        scenario_path = base / "scenario.json"
-        scenario_path.write_bytes(scenario_bytes)
-
-        scenario, financial_assumptions = load_scenario(scenario_path)
-        # The same 422 the financial layer would produce, before the solve.
-        for message in financial_precondition_errors(scenario, financial_assumptions):
-            raise ValueError(message)
-        dispatch = optimize_dispatch(scenario)
-        financial = evaluate_financials(dispatch, scenario, financial_assumptions)
+    scenario, financial_assumptions = parse_scenario(scenario_bytes, time_series_bytes)
+    # The same 422 the financial layer would produce, before the solve.
+    for message in financial_precondition_errors(scenario, financial_assumptions):
+        raise ValueError(message)
+    dispatch = optimize_dispatch(scenario)
+    financial = evaluate_financials(dispatch, scenario, financial_assumptions)
+    with tempfile.TemporaryDirectory() as results_directory:
         summary_path, _ = write_results(results_directory, dispatch, financial)
         payload: dict[str, Any] = json.loads(summary_path.read_text(encoding="utf-8"))
-        payload["dispatch_intervals"] = [_interval_payload(item) for item in dispatch.intervals]
-        return payload
+    payload["dispatch_intervals"] = [_interval_payload(item) for item in dispatch.intervals]
+    return payload
 
 
 def create_app() -> FastAPI:
@@ -187,7 +152,7 @@ def create_app() -> FastAPI:
             "solver_backend_version": _highs_backend_version(),
         }
 
-    @application.post("/api/v1/dispatch")
+    @application.post("/api/v1/dispatch", max_body_size=_MAX_REQUEST_BYTES)
     def run_dispatch(scenario: UploadFile, time_series: UploadFile) -> dict[str, Any]:
         scenario_bytes = _read_bounded_upload(scenario, "scenario", _MAX_SCENARIO_BYTES)
         time_series_bytes = _read_bounded_upload(time_series, "time_series", _MAX_TIME_SERIES_BYTES)
