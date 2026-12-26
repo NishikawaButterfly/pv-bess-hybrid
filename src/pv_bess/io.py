@@ -41,6 +41,8 @@ _MAX_SENSITIVITY_SPEC_BYTES = 100_000
 _MAX_TIME_SERIES_BYTES = 25_000_000
 _MAX_INTERVALS = 100_000
 _CSV_COLUMNS = ("timestamp", "pv_power_kw", "market_price_eur_per_mwh")
+_RESULT_FILES = ("summary.json", "dispatch.csv")
+_SENSITIVITY_FILES = ("sensitivity.json", "sensitivity.csv")
 _SCHEDULES_DIRECTORY = "schedules"
 _ROOT_KEYS = {
     "schema_version",
@@ -610,6 +612,38 @@ def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -
         return buffer.read()
 
 
+def _refuse_occupied(output: Path, existing: Iterable[str], *, force: bool) -> None:
+    """Refuse an output that is not a directory, or files of an earlier run in it."""
+
+    nearest = next(path for path in (output, *output.parents) if path.exists())
+    if not nearest.is_dir():
+        raise FileExistsError(f"the output needs a directory, and {nearest} is a file")
+    names = ", ".join(existing)
+    if names and not force:
+        raise FileExistsError(f"refusing to overwrite {names}; pass --force to replace them")
+
+
+def check_results_output(output_directory: str | Path, *, force: bool = False) -> None:
+    """Refuse an output that :func:`write_results` would refuse, before a run is solved."""
+
+    output = Path(output_directory).resolve()
+    existing = [name for name in _RESULT_FILES if (output / name).exists()]
+    _refuse_occupied(output, existing, force=force)
+
+
+def check_sensitivity_output(
+    output_directory: str | Path, *, schedules: bool, force: bool = False
+) -> None:
+    """Refuse an output that :func:`write_sensitivity_results` would refuse."""
+
+    output = Path(output_directory).resolve()
+    existing = [name for name in _SENSITIVITY_FILES if (output / name).exists()]
+    # lexists, not exists: a dangling link named schedules still occupies the name.
+    if schedules and os.path.lexists(output / _SCHEDULES_DIRECTORY):
+        existing.append(f"{_SCHEDULES_DIRECTORY}/")
+    _refuse_occupied(output, existing, force=force)
+
+
 def write_results(
     output_directory: str | Path,
     dispatch: DispatchResult,
@@ -621,14 +655,9 @@ def write_results(
 
     if financial.dispatch_input_sha256 != dispatch.input_sha256:
         raise ValueError("financial result does not belong to the supplied dispatch result")
+    check_results_output(output_directory, force=force)
     output = Path(output_directory).resolve()
-    summary_path = output / "summary.json"
-    dispatch_path = output / "dispatch.csv"
-    existing_targets = [path for path in (summary_path, dispatch_path) if path.exists()]
-    if existing_targets and not force:
-        names = ", ".join(path.name for path in existing_targets)
-        raise FileExistsError(f"refusing to overwrite {names}; pass --force to replace them")
-
+    summary_path, dispatch_path = (output / name for name in _RESULT_FILES)
     output.mkdir(parents=True, exist_ok=True)
     financial_summary = asdict(financial)
     inputs = financial_summary.pop("inputs")
@@ -695,19 +724,10 @@ def write_sensitivity_results(
     retained schedules neither checks nor touches an existing ``schedules/``.
     """
 
+    check_sensitivity_output(output_directory, schedules=bool(result.schedules), force=force)
     output = Path(output_directory).resolve()
-    json_path = output / "sensitivity.json"
-    csv_path = output / "sensitivity.csv"
+    json_path, csv_path = (output / name for name in _SENSITIVITY_FILES)
     schedules_path = output / _SCHEDULES_DIRECTORY
-    existing_targets = [path for path in (json_path, csv_path) if path.exists()]
-    # lexists, not exists: a dangling link named schedules still occupies the name.
-    if result.schedules and os.path.lexists(schedules_path):
-        existing_targets.append(schedules_path)
-    if existing_targets and not force:
-        names = ", ".join(
-            f"{path.name}/" if path == schedules_path else path.name for path in existing_targets
-        )
-        raise FileExistsError(f"refusing to overwrite {names}; pass --force to replace them")
 
     # Relative to the output directory, with "/" on every platform, so the
     # table reads the same wherever it is opened.

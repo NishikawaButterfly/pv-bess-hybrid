@@ -18,6 +18,8 @@ from pv_bess.finance import (
 )
 from pv_bess.io import (
     ScenarioFileError,
+    check_results_output,
+    check_sensitivity_output,
     load_scenario,
     load_sensitivity_spec,
     write_results,
@@ -207,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "sensitivity":
             spec = load_sensitivity_spec(args.spec)
+            check_sensitivity_output(args.output, schedules=args.retain_schedules, force=args.force)
             result = run_sensitivity(
                 scenario,
                 financial_assumptions,
@@ -233,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if precondition_errors:
             _fail(precondition_errors[0])
+        check_results_output(args.output, force=args.force)
         dispatch = optimize_dispatch(
             scenario,
             time_limit_seconds=args.time_limit,

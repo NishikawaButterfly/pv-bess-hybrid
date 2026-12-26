@@ -11,6 +11,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pv_bess.cli import main
+from pv_bess.dispatch import optimize_dispatch
+from pv_bess.finance import evaluate_financials
+from pv_bess.io import write_results, write_sensitivity_results
+from pv_bess.models import FinancialAssumptions
+from pv_bess.sensitivity import parse_sensitivity_spec, run_sensitivity
+from tests.helpers import make_scenario
 
 SAMPLE = Path(__file__).resolve().parents[1] / "sample-data" / "scenario.json"
 
@@ -78,6 +84,22 @@ class OccupiedOutputTests(unittest.TestCase):
                             self.refusal(command, *options),
                             f"error: the output needs a directory, and {file.resolve()} is a file",
                         )
+
+    def test_the_functions_that_write_refuse_as_well(self) -> None:
+        scenario = make_scenario([0, 0], [10, 20])
+        assumptions = FinancialAssumptions(1_000, 0, 10, 0.05)
+        dispatch = optimize_dispatch(scenario)
+        financial = evaluate_financials(dispatch, scenario, assumptions)
+        spec = parse_sensitivity_spec(
+            {"schema_version": "1.0", "parameters": {"capex_eur": {"values": [500]}}}
+        )
+        table = run_sensitivity(scenario, assumptions, spec)
+        write_results(self.output, dispatch, financial)
+        write_sensitivity_results(self.output, table)
+        with self.assertRaisesRegex(FileExistsError, "summary.json, dispatch.csv; pass --force"):
+            write_results(self.output, dispatch, financial)
+        with self.assertRaisesRegex(FileExistsError, "sensitivity.json, sensitivity.csv; pass"):
+            write_sensitivity_results(self.output, table)
 
     def test_other_files_in_the_directory_do_not_matter(self) -> None:
         self.output.mkdir()
