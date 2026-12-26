@@ -44,7 +44,7 @@ class SensitivitySpecTests(unittest.TestCase):
             "unknown sensitivity parameter 'project_life_years'; supported parameters: "
             "capex_eur, charge_efficiency, degradation_cost_eur_per_mwh_dc_discharged, "
             "discharge_efficiency, discount_rate_fraction, energy_capacity_kwh, "
-            "market_price_level, power_kw"
+            "import_fee_eur_per_mwh, market_price_level, power_kw"
         )
         with self.assertRaises(SensitivitySpecError) as raised:
             _spec({"project_life_years": {"values": [10]}})

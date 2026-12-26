@@ -200,7 +200,7 @@ class ExportXlsxCommandTests(unittest.TestCase):
             self.assertIn(block, shown)
             for key, value in values.items():
                 with self.subTest(block=block, key=key):
-                    self.assertEqual(shown[key], value)
+                    self.assertEqual(shown[key], "n/a" if value is None else value)
 
     @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
     def test_a_name_of_an_input_that_looks_like_a_formula_stays_a_text(self) -> None:

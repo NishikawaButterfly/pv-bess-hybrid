@@ -138,6 +138,7 @@ class ApiTests(unittest.TestCase):
             "soc_start_kwh",
             "soc_end_kwh",
             "market_value_eur",
+            "import_fee_eur",
             "degradation_cost_eur",
             "net_operating_value_eur",
         ):
@@ -146,6 +147,20 @@ class ApiTests(unittest.TestCase):
             self.assertAlmostEqual(
                 item["grid_export_kw"], item["pv_export_kw"] + item["battery_export_kw"]
             )
+
+    def test_dispatch_has_the_import_fee_of_each_interval(self) -> None:
+        scenario = json.loads(self.sample.read_text(encoding="utf-8"))
+        scenario["grid"].update(
+            import_limit_kw=5_000, allow_grid_charging=True, import_fee_eur_per_mwh=8
+        )
+        response = self.client.post(
+            "/api/v1/dispatch", files=self._files(json.dumps(scenario).encode("utf-8"))
+        )
+        self.assertEqual(response.status_code, 200)
+        fees = [item["import_fee_eur"] for item in response.json()["dispatch_intervals"]]
+        self.assertGreater(sum(fees), 0)
+        for item, fee in zip(response.json()["dispatch_intervals"], fees, strict=True):
+            self.assertAlmostEqual(fee, item["grid_charge_kw"] * 8 / 1_000)
 
     def test_defective_files_are_rejected_with_400(self) -> None:
         escaping = json.loads(self.sample.read_text(encoding="utf-8"))
