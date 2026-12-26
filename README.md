@@ -57,7 +57,7 @@ python -m pip install --no-deps -e .
 Or install the package of the [latest release](https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/latest), without a clone. The sample is in [`sample-data/`](sample-data/):
 
 ```bash
-python -m pip install "pv-bess-hybrid[api,xlsx] @ https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.2.0/pv_bess_hybrid-0.2.0-py3-none-any.whl"
+python -m pip install "pv-bess-hybrid[api,xlsx] @ https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.3.0/pv_bess_hybrid-0.3.0-py3-none-any.whl"
 ```
 
 CI builds and signs the files of a release, with the list of its dependencies (SBOM) and checksums. [docs/releases.md](docs/releases.md) says how to check them.
