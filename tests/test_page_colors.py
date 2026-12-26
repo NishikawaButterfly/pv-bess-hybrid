@@ -147,7 +147,7 @@ class PageColorTests(unittest.TestCase):
                         self.assertGreaterEqual(found, needed)
 
     def test_series_are_told_apart_without_red_or_green(self) -> None:
-        series = [name for name in self.tokens if name.startswith("series-")]
+        series = [name for name in LINES if name.startswith("series-")]
         for theme, (one, other) in product(THEMES, combinations(series, 2)):
             colors = [self.tokens[name][theme] for name in (one, other)]
             with self.subTest(f"{one} and {other}, {theme}"):
