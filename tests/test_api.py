@@ -430,6 +430,21 @@ class WebPageTests(unittest.TestCase):
         self.assertEqual(dispatch.status_code, 422)
         self.assertIn("detail", dispatch.json())
 
+    def test_the_page_says_which_data_must_not_be_sent(self) -> None:
+        page = " ".join(self.client.get("/").text.split())
+        self.assertIn("invented data, and not those of a real project", page)
+
+    def test_a_page_of_another_site_cannot_read_an_answer(self) -> None:
+        origin = {"Origin": "https://example.com"}
+        asked = {**origin, "Access-Control-Request-Method": "POST"}
+        for response in (
+            self.client.get("/health", headers=origin),
+            self.client.post("/api/v1/dispatch", headers=origin),
+            self.client.options("/api/v1/dispatch", headers=asked),
+        ):
+            allowed = [name for name in response.headers if name.startswith("access-control")]
+            self.assertEqual(allowed, [])
+
     def test_unknown_path_is_a_plain_404(self) -> None:
         response = self.client.get("/no-such-page")
         self.assertEqual(response.status_code, 404)
