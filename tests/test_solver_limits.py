@@ -1,4 +1,4 @@
-"""What a run publishes when a solver phase stops before it has proved its optimum."""
+"""What a run publishes when the linear solve proves nothing and the integer one stops early."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import numpy as np
 from scipy.optimize import LinearConstraint
 
 import pv_bess.dispatch as dispatch_module
@@ -41,15 +42,47 @@ def stopped(x: Any, bound: float | None) -> SimpleNamespace:
     )
 
 
-def phases(economic: Solve = REAL_MILP, refinement: Solve = REAL_MILP) -> Any:
-    """Patch the solver so that each of the two phases uses its own function."""
+def almost_whole(solution: Any, count: int) -> Any:
+    """Use up the solver's tolerance on whole numbers where the battery first charges."""
 
-    calls = 0
+    solution.x = solution.x.copy()
+    index = dispatch_module._VariableIndex(count)
+    charge = solution.x[index.pv_charge :][:count] + solution.x[index.grid_charge :][:count]
+    interval = int(np.argmax(charge > 1))
+    solution.x[index.at(index.charge_mode, interval)] -= 1e-8
+    solution.x[index.at(index.battery_export, interval)] += 1e-5
+    return solution
 
-    def solve(*args: object, **kwargs: object) -> Any:
-        nonlocal calls
-        calls += 1
-        return (economic if calls % 2 else refinement)(*args, **kwargs)
+
+def no_proof(**kwargs: Any) -> Any:
+    """Return what SciPy gives when the solver fails on the linear relaxation."""
+
+    return SimpleNamespace(success=False, status=4, message="no proof", x=None)
+
+
+def directions_are_fixed(kwargs: dict[str, Any]) -> bool:
+    """Whether a linear solve settles the directions that an integer one chose."""
+
+    lowest, highest = kwargs["bounds"].lb, kwargs["bounds"].ub
+    count = (len(lowest) - 1) // 8
+    return np.array_equal(lowest[-2 * count :], highest[-2 * count :])
+
+
+def integer_solves(
+    economic: Solve = REAL_MILP,
+    refinement: Solve = REAL_MILP,
+    relaxed_refinement: Solve = no_proof,
+    settlement: Solve = REAL_MILP,
+) -> Any:
+    """Leave the two phases to the integer solve, and give each of them its own function."""
+
+    def solve(**kwargs: Any) -> Any:
+        refines = isinstance(kwargs["constraints"], tuple)
+        if kwargs["integrality"] is not None:
+            return (refinement if refines else economic)(**kwargs)
+        if directions_are_fixed(kwargs):
+            return settlement(**kwargs)
+        return (relaxed_refinement if refines else no_proof)(**kwargs)
 
     return patch.object(dispatch_module, "milp", side_effect=solve)
 
@@ -108,7 +141,7 @@ class RefinementTests(unittest.TestCase):
         self.assertAlmostEqual(result.summary.operating_value_eur, 75.0, places=6)
 
     def test_two_proven_phases_return_the_least_throughput(self) -> None:
-        with phases(economic=partial(self.economic, -1)):
+        with integer_solves(economic=partial(self.economic, -1)):
             result = optimize_dispatch(self.scenario)
 
         self.assert_economic_value(result)
@@ -117,7 +150,7 @@ class RefinementTests(unittest.TestCase):
         self.assertEqual(result.warnings, ())
 
     def test_a_refinement_out_of_time_returns_the_economic_schedule(self) -> None:
-        with phases(economic=partial(self.economic, -1), refinement=out_of_time):
+        with integer_solves(economic=partial(self.economic, -1), refinement=out_of_time):
             result = optimize_dispatch(self.scenario)
 
         self.assert_economic_value(result)
@@ -130,7 +163,7 @@ class RefinementTests(unittest.TestCase):
         self.assertIn("battery throughput was not minimized", result.warnings[0])
 
     def test_the_throughput_that_it_reports_is_that_of_the_schedule_it_returns(self) -> None:
-        with phases(economic=partial(self.economic, -1), refinement=out_of_time):
+        with integer_solves(economic=partial(self.economic, -1), refinement=out_of_time):
             result = optimize_dispatch(self.scenario)
 
         self.assertGreater(battery_use(result), 0.75)
@@ -140,7 +173,7 @@ class RefinementTests(unittest.TestCase):
         def better(**kwargs: Any) -> Any:
             return stopped(REAL_MILP(**kwargs).x, bound=0.75)
 
-        with phases(economic=partial(self.economic, -1), refinement=better):
+        with integer_solves(economic=partial(self.economic, -1), refinement=better):
             result = optimize_dispatch(self.scenario)
 
         self.assert_economic_value(result)
@@ -154,7 +187,7 @@ class RefinementTests(unittest.TestCase):
         def worse(**kwargs: Any) -> Any:
             return stopped(REAL_MILP(**{**kwargs, "c": -kwargs["c"]}).x, bound=0.75)
 
-        with phases(economic=partial(self.economic, 1), refinement=worse):
+        with integer_solves(economic=partial(self.economic, 1), refinement=worse):
             result = optimize_dispatch(self.scenario)
 
         # The bound that the solver reached holds for the schedule that is returned.
@@ -170,7 +203,7 @@ class RefinementTests(unittest.TestCase):
                 def unbounded(_bound: float | None = bound, **kwargs: Any) -> Any:
                     return stopped(REAL_MILP(**kwargs).x, bound=_bound)
 
-                with phases(refinement=unbounded):
+                with integer_solves(refinement=unbounded):
                     result = optimize_dispatch(self.scenario)
 
                 self.assertEqual(result.refinement_phase.status, "feasible")
@@ -182,7 +215,7 @@ class RefinementTests(unittest.TestCase):
             return stopped(REAL_MILP(**kwargs).x, bound=0.0)
 
         flat = make_scenario([500, 500], [50, 50])
-        with phases(refinement=idle):
+        with integer_solves(refinement=idle):
             result = optimize_dispatch(flat)
 
         # A bound that the schedule meets is a proof, whatever stopped the solver.
@@ -191,6 +224,69 @@ class RefinementTests(unittest.TestCase):
         self.assertEqual(result.refinement_phase.status, "optimal")
         self.assertEqual(result.warnings, ())
 
+    def both_ways(self, **kwargs: Any) -> Any:
+        """Solve for real, and return a solution that charges and discharges at once."""
+
+        solution = REAL_MILP(**kwargs)
+        solution.x = solution.x.copy()
+        index = dispatch_module._VariableIndex(len(self.scenario.intervals))
+        solution.x[index.at(index.pv_charge, 0)] += 1
+        solution.x[index.at(index.battery_export, 0)] += 1
+        return solution
+
+    def test_the_better_of_the_two_bounds_counts(self) -> None:
+        # The solver minimizes throughput per hour, so 1.0 stands for the 0.5 MWh of these
+        # half hours. That is the bound of the linear solve.
+        for bound, better in ((0.5, 0.5), (1.2, 0.6)):
+
+            def nothing_in_time(_bound: float = bound, **kwargs: Any) -> Any:
+                return stopped(None, bound=_bound)
+
+            with (
+                self.subTest(bound=bound),
+                integer_solves(
+                    economic=partial(self.economic, -1),
+                    refinement=nothing_in_time,
+                    relaxed_refinement=self.both_ways,
+                ),
+            ):
+                result = optimize_dispatch(self.scenario)
+
+                used = battery_use(result)
+                self.assertAlmostEqual(
+                    result.refinement_phase.achieved_relative_mip_gap or 0, (used - better) / used
+                )
+
+    def test_the_gap_of_a_finished_integer_solve_is_that_of_the_solver(self) -> None:
+        def finished(**kwargs: Any) -> Any:
+            solution = REAL_MILP(**kwargs)
+            solution.mip_gap = 3e-9
+            return solution
+
+        with integer_solves(economic=finished, refinement=finished):
+            result = optimize_dispatch(self.scenario)
+
+        self.assertEqual(result.economic_phase.achieved_relative_mip_gap, 3e-9)
+        self.assertEqual(result.refinement_phase.achieved_relative_mip_gap, 3e-9)
+        self.assertEqual(result.warnings, ())
+
+    def test_the_bound_of_the_linear_solve_tells_how_far_the_economic_schedule_can_be(self) -> None:
+        with integer_solves(
+            economic=partial(self.economic, -1),
+            refinement=out_of_time,
+            relaxed_refinement=self.both_ways,
+        ):
+            result = optimize_dispatch(self.scenario)
+
+        self.assert_economic_value(result)
+        used = battery_use(result)
+        self.assertGreater(used, 0.75)
+        self.assertEqual(result.refinement_phase.status, "feasible")
+        self.assertAlmostEqual(
+            result.refinement_phase.achieved_relative_mip_gap or 0, (used - 0.5) / used
+        )
+        self.assertIn("the refinement phase stopped at its time limit", result.warnings[0])
+
     def test_a_schedule_that_changes_the_value_is_left_out(self) -> None:
         def drifted(**kwargs: Any) -> Any:
             solution = REAL_MILP(**kwargs)
@@ -198,7 +294,7 @@ class RefinementTests(unittest.TestCase):
             solution.x[0] += 1
             return solution
 
-        with phases(refinement=drifted):
+        with integer_solves(refinement=drifted):
             result = optimize_dispatch(self.scenario)
 
         self.assert_economic_value(result)
@@ -207,13 +303,26 @@ class RefinementTests(unittest.TestCase):
         self.assertIn("Optimization terminated successfully", result.refinement_phase.message)
         self.assertIn("gave no schedule that could be used", result.warnings[0])
 
+    def test_a_schedule_whose_directions_cannot_be_settled_is_left_out(self) -> None:
+        def refinement(**kwargs: Any) -> Any:
+            return almost_whole(REAL_MILP(**kwargs), len(self.scenario.intervals))
+
+        with integer_solves(
+            economic=partial(self.economic, -1), refinement=refinement, settlement=no_proof
+        ):
+            result = optimize_dispatch(self.scenario)
+
+        self.assert_economic_value(result)
+        self.assertEqual(result.refinement_phase.status, "no_solution")
+        self.assertGreater(battery_use(result), 0.75)
+
     def test_a_schedule_that_comes_with_a_solver_failure_is_left_out(self) -> None:
         def broken(**kwargs: Any) -> Any:
             solution = REAL_MILP(**kwargs)
             solution.success, solution.status, solution.message = False, 4, "HiGHS gave up"
             return solution
 
-        with phases(economic=partial(self.economic, -1), refinement=broken):
+        with integer_solves(economic=partial(self.economic, -1), refinement=broken):
             result = optimize_dispatch(self.scenario)
 
         self.assert_economic_value(result)
@@ -224,34 +333,25 @@ class RefinementTests(unittest.TestCase):
 
 class EconomicPhaseTests(unittest.TestCase):
     def test_a_schedule_without_a_proof_is_published_with_its_gap(self) -> None:
-        def unproven(*args: object, **kwargs: Any) -> Any:
-            solution = REAL_MILP(*args, **kwargs)
-            return SimpleNamespace(
-                success=False,
-                status=1,
-                message=TIME_LIMIT_MESSAGE,
-                x=solution.x,
-                fun=solution.fun,
-                mip_gap=0.0125,
-            )
+        def unproven(**kwargs: Any) -> Any:
+            solution = REAL_MILP(**kwargs)
+            return stopped(solution.x, bound=solution.fun * 1.0125)
 
-        with phases(economic=unproven):
+        with integer_solves(economic=unproven):
             result = optimize_dispatch(make_scenario([2_000, 0], [1, 100]))
 
         self.assertEqual(result.economic_phase.status, "feasible")
-        self.assertEqual(result.economic_phase.achieved_relative_mip_gap, 0.0125)
+        self.assertAlmostEqual(result.economic_phase.achieved_relative_mip_gap or 0, 0.0125)
         self.assertEqual(result.refinement_phase.status, "optimal")
         self.assertEqual(len(result.warnings), 1)
         self.assertIn("economic phase", result.warnings[0])
         self.assertIn("1.25%", result.warnings[0])
 
     def test_a_gap_that_the_solver_cannot_state_is_not_a_number_in_the_result(self) -> None:
-        def unbounded_gap(*args: object, **kwargs: Any) -> Any:
-            solution = REAL_MILP(*args, **kwargs)
-            solution.success, solution.status, solution.mip_gap = False, 1, float("inf")
-            return solution
+        def unbounded(**kwargs: Any) -> Any:
+            return stopped(REAL_MILP(**kwargs).x, bound=float("-inf"))
 
-        with phases(economic=unbounded_gap):
+        with integer_solves(economic=unbounded):
             result = optimize_dispatch(make_scenario([2_000, 0], [1, 100]))
 
         self.assertIsNone(result.economic_phase.achieved_relative_mip_gap)
@@ -259,7 +359,7 @@ class EconomicPhaseTests(unittest.TestCase):
 
     def test_no_schedule_at_all_is_still_an_error(self) -> None:
         with (
-            phases(economic=out_of_time),
+            integer_solves(economic=out_of_time),
             self.assertRaisesRegex(DispatchOptimizationError, "status 1: Time limit reached"),
         ):
             optimize_dispatch(make_scenario([2_000, 0], [1, 100]))
@@ -270,7 +370,10 @@ class EconomicPhaseTests(unittest.TestCase):
             solution.success, solution.status = False, 4
             return solution
 
-        with phases(economic=broken), self.assertRaisesRegex(DispatchOptimizationError, "status 4"):
+        with (
+            integer_solves(economic=broken),
+            self.assertRaisesRegex(DispatchOptimizationError, "status 4"),
+        ):
             optimize_dispatch(make_scenario([2_000, 0], [1, 100]))
 
 
@@ -287,7 +390,7 @@ class EveryOutputTests(unittest.TestCase):
 
     def test_the_command_line_warns_and_the_summary_holds_the_state(self) -> None:
         printed = io.StringIO()
-        with phases(refinement=out_of_time), redirect_stdout(printed):
+        with integer_solves(refinement=out_of_time), redirect_stdout(printed):
             status = main(["run", "--scenario", str(SAMPLE), "--output", str(self.output)])
 
         self.assertEqual(status, 0)
@@ -316,7 +419,7 @@ class EveryOutputTests(unittest.TestCase):
             calls += 1
             return (out_of_time if calls == 2 else REAL_MILP)(*args, **kwargs)
 
-        with phases(refinement=second_solve_out_of_time):
+        with integer_solves(refinement=second_solve_out_of_time):
             result = run_sensitivity(scenario, assumptions, spec)
 
         priced, discounted = result.variants

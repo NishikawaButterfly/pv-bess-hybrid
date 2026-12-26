@@ -48,8 +48,9 @@ class ZeroPriceTests(unittest.TestCase):
             make_scenario([1_000, 2_000, 1_000, 0], [0, 0, 0, 100], battery=empty)
         )
 
-        self.assertEqual([row.pv_charge_kw for row in result.intervals], [0, 1_000, 0, 0])
-        self.assertEqual(result.summary.curtailed_energy_mwh, 0)
+        for row, charge_kw in zip(result.intervals, [0, 1_000, 0, 0], strict=True):
+            self.assertAlmostEqual(row.pv_charge_kw, charge_kw)
+        self.assertAlmostEqual(result.summary.curtailed_energy_mwh, 0)
 
     def test_the_plant_does_not_curtail_more_than_the_same_plant_without_a_battery(self) -> None:
         sample, _ = load_scenario(SAMPLE)

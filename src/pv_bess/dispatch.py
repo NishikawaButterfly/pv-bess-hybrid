@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import importlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import inf, isfinite
+from time import monotonic
 from typing import Any
 
 import numpy as np
@@ -34,6 +35,15 @@ _CURTAILMENT_WEIGHT = 0.01
 Below 1, so that no energy is stored only to avoid curtailing it. Well above what
 the solver takes for zero (1e-7 on a coefficient per kW), or it would ignore it.
 """
+_HELD_VALUE_BAND_EUR = 1e-7
+"""How much value the refinement may give up where the solver refuses the exact value.
+
+On long horizons the exact value can be out of reach by less than the solver's own
+tolerance, and it then calls the problem infeasible.
+"""
+_AS_GOOD_AS_THE_BEST = 1e-8
+"""The relative gap under which the economic schedule needs no refinement."""
+_SHORTEST_TIME_LIMIT_SECONDS = 1e-9
 
 
 class DispatchOptimizationError(RuntimeError):
@@ -387,54 +397,197 @@ def _relative_gap(value: float, bound: float | None) -> float | None:
     return abs(value - bound) / abs(value) if value else None
 
 
-def _refined_schedule(
-    refinement: Any,
-    economic_values: NDArray[np.float64],
-    economic_value_eur: float,
-    *,
-    objective: NDArray[np.float64],
-    refinement_objective: NDArray[np.float64],
-    throughput: NDArray[np.float64],
-    relative_mip_gap: float,
-) -> tuple[NDArray[np.float64], SolverPhaseMetadata]:
-    """Choose between the refined schedule and the economic one, and say what was proved.
+@dataclass(frozen=True, slots=True)
+class _PhaseSolution:
+    """The best schedule that a phase has, if any, and what it proved about it."""
 
-    The economic schedule meets every constraint of the refinement, so it is always
-    a candidate, and a bound that the refinement reached holds for it as well.
+    values: NDArray[np.float64] | None
+    status: SolverPhaseStatus
+    status_code: int
+    message: str
+    relative_gap: float | None
+
+    def metadata(self, objective_value: float, objective_unit: str) -> SolverPhaseMetadata:
+        return SolverPhaseMetadata(
+            status_code=self.status_code,
+            status=self.status,
+            message=self.message,
+            achieved_relative_mip_gap=self.relative_gap,
+            objective_value=objective_value,
+            objective_unit=objective_unit,
+        )
+
+
+def _one_way(relaxed: NDArray[np.float64], index: _VariableIndex) -> NDArray[np.float64] | None:
+    """Turn the solution of the linear relaxation into a schedule, if it is one.
+
+    The relaxation may import in an interval in which it exports PV. Charging from
+    that PV instead is worth the same, because the price is, so the schedule does
+    that. Charging and discharging at once has no such equivalent.
     """
 
-    values = economic_values
-    status: SolverPhaseStatus = "no_solution"
-    message = str(refinement.message)
-    gap: float | None = None
-    if _has_schedule(refinement):
-        moved_eur = abs(float(objective @ refinement.x) - economic_value_eur)
-        if moved_eur > _ECONOMIC_VALIDATION_TOLERANCE_EUR:
-            message = (
-                f"the refined schedule moved the economic value by EUR {moved_eur:.3g}, more "
-                f"than the {_ECONOMIC_VALIDATION_TOLERANCE_EUR:g} allowed, and was not used; "
-                f"the solver reported: {message}"
-            )
-        elif refinement.status == 0:
-            values = refinement.x
-            status = "optimal"
-            gap = _finite_or_none(getattr(refinement, "mip_gap", None))
-        else:
-            values = min(
-                economic_values, refinement.x, key=lambda x: float(refinement_objective @ x)
-            )
-            gap = _relative_gap(
-                float(refinement_objective @ values), getattr(refinement, "mip_dual_bound", None)
-            )
-            proved = gap is not None and gap <= relative_mip_gap
-            status = "optimal" if proved else "feasible"
-    return values, SolverPhaseMetadata(
-        status_code=int(refinement.status),
-        status=status,
-        message=message,
-        achieved_relative_mip_gap=gap,
-        objective_value=float(throughput @ values),
-        objective_unit="MWh-equivalent throughput refinement",
+    values = relaxed.copy()
+    count = index.interval_count
+    pv_export, pv_charge, grid_charge, battery_export = (
+        values[offset : offset + count]
+        for offset in (index.pv_export, index.pv_charge, index.grid_charge, index.battery_export)
+    )
+    swapped = np.maximum(np.minimum(grid_charge, pv_export), 0.0)
+    pv_export -= swapped
+    grid_charge -= swapped
+    pv_charge += swapped
+    charge = pv_charge + grid_charge
+    if np.any(np.minimum(charge, battery_export) > _FLOW_ZERO_TOLERANCE_KW):
+        return None
+    values[index.charge_mode : index.charge_mode + count] = charge > _FLOW_ZERO_TOLERANCE_KW
+    values[index.import_mode : index.import_mode + count] = grid_charge > _FLOW_ZERO_TOLERANCE_KW
+    return values
+
+
+def _solve_phase(
+    objective: NDArray[np.float64],
+    integrality: NDArray[np.int32],
+    bounds: Bounds,
+    constraints: LinearConstraint,
+    index: _VariableIndex,
+    *,
+    value_rows: tuple[LinearConstraint, ...] = (),
+    known: NDArray[np.float64] | None = None,
+    relative_mip_gap: float,
+    time_limit_seconds: float,
+) -> _PhaseSolution:
+    """Minimize the objective of one phase, with a linear solve if that is enough.
+
+    The linear relaxation leaves out the rule that the battery and the grid go one way
+    at a time. It takes seconds on a full year, and no schedule can be better than its
+    solution. That solution nearly always goes one way everywhere, because the other
+    way only loses energy, and then it is the best schedule and needs no further proof.
+    Losing energy pays at very negative prices. The integer solve decides there, in the
+    time that is left.
+
+    ``value_rows`` are ways to hold the operating value, from the strictest on. The
+    first one that the solver accepts is used. ``known`` is a schedule that meets all
+    the constraints. It is returned if it is as good as the best one, and it stands in
+    when the integer solve finds nothing better in time.
+    """
+
+    deadline = monotonic() + time_limit_seconds
+
+    def time_left() -> float:
+        return max(deadline - monotonic(), _SHORTEST_TIME_LIMIT_SECONDS)
+
+    def solve(
+        row: LinearConstraint | None,
+        seconds: float,
+        integers: NDArray[np.int32] | None = None,
+        limits: Bounds = bounds,
+    ) -> Any:
+        return milp(
+            c=objective,
+            integrality=integers,
+            bounds=limits,
+            constraints=constraints if row is None else (constraints, row),
+            options={
+                "disp": False,
+                "mip_rel_gap": relative_mip_gap,
+                "presolve": True,
+                "time_limit": seconds,
+            },
+        )
+
+    def settled(values: NDArray[np.float64]) -> NDArray[np.float64] | None:
+        """Return the schedule of an integer solve with each direction at exactly 0 or 1.
+
+        The solver takes 0.9999999 for 1, which leaves room for a flow in the other
+        direction. Then the flows are solved again for the directions that it chose.
+        """
+
+        schedule = _one_way(values, index)
+        if schedule is not None:
+            return schedule
+        lowest, highest = bounds.lb.copy(), bounds.ub.copy()
+        directions = integrality == 1
+        lowest[directions] = highest[directions] = np.round(values[directions])
+        flows = solve(row, max(time_left(), linear_seconds), limits=Bounds(lowest, highest))
+        return _one_way(flows.x, index) if flows.status == 0 else None
+
+    def result(
+        values: NDArray[np.float64] | None,
+        status: SolverPhaseStatus,
+        solution: Any,
+        relative_gap: float | None,
+    ) -> _PhaseSolution:
+        return _PhaseSolution(
+            values, status, int(solution.status), str(solution.message), relative_gap
+        )
+
+    row: LinearConstraint | None = None
+    relaxed = None
+    seconds = 0.0
+    for row in value_rows or (None,):
+        seconds = time_left()
+        relaxed = solve(row, seconds)
+        if relaxed.status == 0:
+            break
+    bound: float | None = None
+    if relaxed is not None and relaxed.status == 0:
+        bound = float(relaxed.fun)
+        if known is not None:
+            gap = _relative_gap(float(objective @ known), bound)
+            if gap is not None and gap <= min(relative_mip_gap, _AS_GOOD_AS_THE_BEST):
+                return result(known, "optimal", relaxed, gap)
+        schedule = _one_way(relaxed.x, index)
+        if schedule is not None:
+            return result(schedule, "optimal", relaxed, 0.0)
+
+    # Leave the time of one more linear solve, in case the directions have to be settled.
+    remaining = time_left()
+    linear_seconds = seconds - remaining
+    solution = solve(
+        row, max(remaining - linear_seconds, _SHORTEST_TIME_LIMIT_SECONDS), integrality
+    )
+    found = settled(solution.x) if _has_schedule(solution) else None
+    if solution.status == 0 and found is not None:
+        gap = _finite_or_none(getattr(solution, "mip_gap", None))
+        return result(found, "optimal", solution, gap)
+    schedules = [each for each in (known, found) if each is not None]
+    if not schedules:
+        return result(None, "no_solution", solution, None)
+    best = min(schedules, key=lambda values: float(objective @ values))
+    if solution.status == 1:
+        reached = _finite_or_none(getattr(solution, "mip_dual_bound", None))
+        bound = max((each for each in (bound, reached) if each is not None), default=None)
+    gap = _relative_gap(float(objective @ best), bound)
+    status: SolverPhaseStatus = "feasible"
+    if gap is not None and gap <= relative_mip_gap:
+        status = "optimal"
+    elif gap is None and found is None:
+        status = "no_solution"
+    return result(best, status, solution, gap)
+
+
+def _checked_refinement(
+    refinement: _PhaseSolution,
+    economic_values: NDArray[np.float64],
+    economic_value_eur: float,
+    objective: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], _PhaseSolution]:
+    """Use the refined schedule, unless it moves the operating value."""
+
+    values = economic_values if refinement.values is None else refinement.values
+    moved_eur = abs(float(objective @ values) - economic_value_eur)
+    if moved_eur <= _ECONOMIC_VALIDATION_TOLERANCE_EUR:
+        return values, refinement
+    return economic_values, replace(
+        refinement,
+        values=economic_values,
+        status="no_solution",
+        message=(
+            f"the refined schedule moved the economic value by EUR {moved_eur:.3g}, more "
+            f"than the {_ECONOMIC_VALIDATION_TOLERANCE_EUR:g} allowed, and was not used; "
+            f"the solver reported: {refinement.message}"
+        ),
+        relative_gap=None,
     )
 
 
@@ -459,51 +612,43 @@ def optimize_dispatch(
         raise ValueError("relative_mip_gap must be in [0, 1)")
 
     objective, integrality, bounds, constraints, index = _build_problem(scenario)
-    primary_solution = milp(
-        c=objective,
-        integrality=integrality,
-        bounds=bounds,
-        constraints=constraints,
-        options={
-            "disp": False,
-            "mip_rel_gap": relative_mip_gap,
-            "presolve": True,
-            "time_limit": time_limit_seconds,
-        },
+    economic = _solve_phase(
+        objective,
+        integrality,
+        bounds,
+        constraints,
+        index,
+        relative_mip_gap=relative_mip_gap,
+        time_limit_seconds=time_limit_seconds,
     )
-    if not _has_schedule(primary_solution):
+    if economic.values is None:
         raise DispatchOptimizationError(
-            "dispatch optimization failed with status "
-            f"{primary_solution.status}: {primary_solution.message}"
+            f"dispatch optimization failed with status {economic.status_code}: {economic.message}"
         )
 
-    primary_value_eur = float(primary_solution.fun)
-    economic_constraint = LinearConstraint(
-        objective.reshape(1, -1),
-        primary_value_eur,
-        primary_value_eur,
-    )
+    primary_value_eur = float(objective @ economic.values)
     throughput, refinement_objective = _refinement_objective(scenario, index)
-    refinement_solution = milp(
-        c=refinement_objective,
-        integrality=integrality,
-        bounds=bounds,
-        constraints=(constraints, economic_constraint),
-        options={
-            "disp": False,
-            "mip_rel_gap": relative_mip_gap,
-            "presolve": True,
-            "time_limit": time_limit_seconds,
-        },
-    )
-    values, refinement_phase = _refined_schedule(
-        refinement_solution,
-        primary_solution.x,
+    values, refinement = _checked_refinement(
+        _solve_phase(
+            refinement_objective,
+            integrality,
+            bounds,
+            constraints,
+            index,
+            value_rows=tuple(
+                LinearConstraint(objective.reshape(1, -1), lowest, highest)
+                for lowest, highest in (
+                    (primary_value_eur, primary_value_eur),
+                    (-inf, primary_value_eur + _HELD_VALUE_BAND_EUR),
+                )
+            ),
+            known=economic.values,
+            relative_mip_gap=relative_mip_gap,
+            time_limit_seconds=time_limit_seconds,
+        ),
+        economic.values,
         primary_value_eur,
-        objective=objective,
-        refinement_objective=refinement_objective,
-        throughput=throughput,
-        relative_mip_gap=relative_mip_gap,
+        objective,
     )
 
     hours = scenario.interval_hours
@@ -610,15 +755,12 @@ def optimize_dispatch(
         solver_backend_version=_highs_backend_version(),
         requested_relative_mip_gap=relative_mip_gap,
         time_limit_seconds_per_phase=time_limit_seconds,
-        economic_phase=SolverPhaseMetadata(
-            status_code=int(primary_solution.status),
-            status="optimal" if primary_solution.status == 0 else "feasible",
-            message=str(primary_solution.message),
-            achieved_relative_mip_gap=_finite_or_none(getattr(primary_solution, "mip_gap", None)),
-            objective_value=primary_value_eur,
-            objective_unit="EUR minimized (negative operating value)",
+        economic_phase=economic.metadata(
+            primary_value_eur, "EUR minimized (negative operating value)"
         ),
-        refinement_phase=refinement_phase,
+        refinement_phase=refinement.metadata(
+            float(throughput @ values), "MWh-equivalent throughput refinement"
+        ),
         intervals=intervals,
         summary=summary,
     )
