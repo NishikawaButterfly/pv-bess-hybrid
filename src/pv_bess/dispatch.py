@@ -28,6 +28,12 @@ from pv_bess.provenance import scenario_sha256
 _FLOW_ZERO_TOLERANCE_KW = 1e-6
 _ENERGY_BALANCE_TOLERANCE_KWH = 1e-4
 _ECONOMIC_VALIDATION_TOLERANCE_EUR = 1e-6
+_CURTAILMENT_WEIGHT = 0.01
+"""What a curtailed MWh weighs in the refinement, against 1 for a MWh charged.
+
+Below 1, so that no energy is stored only to avoid curtailing it. Well above what
+the solver takes for zero (1e-7 on a coefficient per kW), or it would ignore it.
+"""
 
 
 class DispatchOptimizationError(RuntimeError):
@@ -197,19 +203,27 @@ def _build_problem(
     )
 
 
-def _refinement_objective(scenario: Scenario, index: _VariableIndex) -> NDArray[np.float64]:
-    """Minimize unnecessary battery throughput without changing operating economics."""
+def _refinement_objective(
+    scenario: Scenario, index: _VariableIndex
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return battery throughput in MWh, and what the refinement minimizes.
 
-    objective = np.zeros(index.variable_count, dtype=float)
-    hours = scenario.interval_hours
+    That is throughput plus curtailment at ``_CURTAILMENT_WEIGHT``, for intervals
+    of one hour. All intervals have the same length, so it changes nothing about
+    the best schedule, and the coefficients that the solver sees do not shrink
+    with it.
+    """
+
+    per_hour = np.zeros(index.variable_count, dtype=float)
+    curtailment = np.zeros(index.variable_count, dtype=float)
     for interval in range(len(scenario.intervals)):
-        objective[index.at(index.pv_charge, interval)] = hours / 1_000
-        objective[index.at(index.grid_charge, interval)] = hours / 1_000
-        objective[index.at(index.battery_export, interval)] = hours / (
+        per_hour[index.at(index.pv_charge, interval)] = 1 / 1_000
+        per_hour[index.at(index.grid_charge, interval)] = 1 / 1_000
+        per_hour[index.at(index.battery_export, interval)] = 1 / (
             scenario.battery.discharge_efficiency * 1_000
         )
-        objective[index.at(index.curtailment, interval)] = hours / 1_000_000_000
-    return objective
+        curtailment[index.at(index.curtailment, interval)] = _CURTAILMENT_WEIGHT / 1_000
+    return scenario.interval_hours * per_hour, per_hour + curtailment
 
 
 def _highs_backend_version() -> str | None:
@@ -379,6 +393,7 @@ def _refined_schedule(
     economic_value_eur: float,
     *,
     objective: NDArray[np.float64],
+    refinement_objective: NDArray[np.float64],
     throughput: NDArray[np.float64],
     relative_mip_gap: float,
 ) -> tuple[NDArray[np.float64], SolverPhaseMetadata]:
@@ -389,7 +404,6 @@ def _refined_schedule(
     """
 
     values = economic_values
-    objective_value = float(throughput @ values)
     status: SolverPhaseStatus = "no_solution"
     message = str(refinement.message)
     gap: float | None = None
@@ -403,14 +417,15 @@ def _refined_schedule(
             )
         elif refinement.status == 0:
             values = refinement.x
-            objective_value = float(refinement.fun)
             status = "optimal"
             gap = _finite_or_none(getattr(refinement, "mip_gap", None))
         else:
-            if float(throughput @ refinement.x) < objective_value:
-                values = refinement.x
-                objective_value = float(throughput @ values)
-            gap = _relative_gap(objective_value, getattr(refinement, "mip_dual_bound", None))
+            values = min(
+                economic_values, refinement.x, key=lambda x: float(refinement_objective @ x)
+            )
+            gap = _relative_gap(
+                float(refinement_objective @ values), getattr(refinement, "mip_dual_bound", None)
+            )
             proved = gap is not None and gap <= relative_mip_gap
             status = "optimal" if proved else "feasible"
     return values, SolverPhaseMetadata(
@@ -418,7 +433,7 @@ def _refined_schedule(
         status=status,
         message=message,
         achieved_relative_mip_gap=gap,
-        objective_value=objective_value,
+        objective_value=float(throughput @ values),
         objective_unit="MWh-equivalent throughput refinement",
     )
 
@@ -468,9 +483,9 @@ def optimize_dispatch(
         primary_value_eur,
         primary_value_eur,
     )
-    throughput = _refinement_objective(scenario, index)
+    throughput, refinement_objective = _refinement_objective(scenario, index)
     refinement_solution = milp(
-        c=throughput,
+        c=refinement_objective,
         integrality=integrality,
         bounds=bounds,
         constraints=(constraints, economic_constraint),
@@ -486,6 +501,7 @@ def optimize_dispatch(
         primary_solution.x,
         primary_value_eur,
         objective=objective,
+        refinement_objective=refinement_objective,
         throughput=throughput,
         relative_mip_gap=relative_mip_gap,
     )

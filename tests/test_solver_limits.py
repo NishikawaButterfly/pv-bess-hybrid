@@ -85,7 +85,7 @@ class RefinementTests(unittest.TestCase):
             plain,
             battery=replace(plain.battery, degradation_cost_eur_per_mwh_dc_discharged=0.0),
         )
-        self.throughput = dispatch_module._refinement_objective(
+        self.throughput, _ = dispatch_module._refinement_objective(
             self.scenario, dispatch_module._build_problem(self.scenario)[4]
         )
 
@@ -138,7 +138,7 @@ class RefinementTests(unittest.TestCase):
 
     def test_a_schedule_found_in_time_is_used_if_it_needs_less_throughput(self) -> None:
         def better(**kwargs: Any) -> Any:
-            return stopped(REAL_MILP(**kwargs).x, bound=0.375)
+            return stopped(REAL_MILP(**kwargs).x, bound=0.75)
 
         with phases(economic=partial(self.economic, -1), refinement=better):
             result = optimize_dispatch(self.scenario)
@@ -152,7 +152,7 @@ class RefinementTests(unittest.TestCase):
 
     def test_a_schedule_found_in_time_is_left_out_if_it_needs_more_throughput(self) -> None:
         def worse(**kwargs: Any) -> Any:
-            return stopped(REAL_MILP(**{**kwargs, "c": -kwargs["c"]}).x, bound=0.375)
+            return stopped(REAL_MILP(**{**kwargs, "c": -kwargs["c"]}).x, bound=0.75)
 
         with phases(economic=partial(self.economic, 1), refinement=worse):
             result = optimize_dispatch(self.scenario)
