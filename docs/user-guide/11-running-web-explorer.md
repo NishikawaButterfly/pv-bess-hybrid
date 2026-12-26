@@ -27,7 +27,12 @@ and on success:
 The result header restates the run's shape, which is a useful check that the file you
 uploaded is the one you meant:
 
-> Synthetic 5 MW PV plus 5 MW / 20 MWh BESS · 24 intervals of 1 h · solver status: optimal
+> Synthetic 5 MW PV plus 5 MW / 20 MWh BESS · 24 intervals of 1 h · economic phase: proved
+> optimal · refinement phase: proved optimal
+
+When the result carries warnings, the status panel turns amber and a **Warnings** panel lists
+them between this header and the cards. They are the ones that the CLI prints: an assumption
+that was probably mistyped, or a solver phase that [stopped early](24-solver-status.md).
 
 ## The metric cards
 

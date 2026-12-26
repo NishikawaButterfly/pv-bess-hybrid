@@ -50,7 +50,9 @@ degradation reserve = battery export / discharge efficiency
                       * EUR per MWh DC discharged / 1000
 ```
 
-The optimizer therefore maximizes market value less the explicit degradation reserve. A second MILP is constrained to the first phase's economic optimum within EUR 0.0000001 and minimizes battery throughput; curtailment is only a final, negligible refinement. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective.
+The optimizer therefore maximizes market value less the explicit degradation reserve. A second MILP holds the operating value at the first phase's optimum and minimizes battery throughput; curtailment is only a final, negligible refinement. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective.
+
+The economic schedule meets every constraint of the second MILP, so it stands in when that solve gives nothing better: when it stops at its time limit, when it fails, or when its schedule moves the operating value by more than EUR 0.000001. A phase that stops at its time limit with a schedule keeps it, with the gap that the solver still had. Each phase records what it proved, and anything short of a proof is reported as a warning.
 
 Negative prices are supported. Voluntary curtailment is allowed, so the model does not force uneconomic export.
 
@@ -122,4 +124,4 @@ NPV is `-1,000 + (990.00 + 950.40 + 910.80 + 871.20) = EUR 2,722.40`. The repres
 
 ## Solver evidence
 
-Every summary records a canonical dispatch-input hash and a second hash covering the dispatch plus every financial assumption. It also records schema version, scientific model version, SciPy interface version, HiGHS backend version when the installed SciPy build exposes it, both phase statuses, requested and achieved relative MIP gap, and the per-phase time limit. A result is rejected unless both solver phases report success and post-solve invariants pass.
+Every summary records a canonical dispatch-input hash and a second hash covering the dispatch plus every financial assumption. It also records schema version, scientific model version, SciPy interface version, HiGHS backend version when the installed SciPy build exposes it, both phase statuses, requested and achieved relative MIP gap, and the per-phase time limit. A result is published only when the economic phase returned a schedule and every post-solve invariant holds.

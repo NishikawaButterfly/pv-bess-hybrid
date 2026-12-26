@@ -169,7 +169,7 @@ calendar component alone breaches `minimum_capacity_fraction` — decidable what
 cycling fade is, since cycling only adds to it — is refused by `validate` with the same
 message the run would produce, and the run surfaces refuse it before paying for a solve. What remains genuinely undecidable without solving is listed by `validate` itself,
 in the `not_provable_without_solving` array of its output: the solver may stop at its
-per-phase time limit, it may fail numerically, every returned dispatch is re-validated
+per-phase time limit without a schedule or without a proof, it may fail numerically, every returned dispatch is re-validated
 against the model's invariants and refused if it violates them, and — only when
 `cycling_fade_fraction_per_efc` is above zero — the capacity-fade floor depends on the
 solved dispatch's cycling. Each entry names a class of failure that only the solve can

@@ -24,6 +24,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ### Fixed
 
+- a run no longer throws away a proven economic optimum when the second solve, which minimizes battery throughput, stops at its time limit, fails, or moves the operating value: the economic schedule meets every constraint of that solve, so it is returned in its place, and the result says that throughput was not minimized. An economic phase that stops at its time limit with a schedule now returns it with the gap that was left, instead of failing. `solver.phases` records what each phase proved (`optimal`, `feasible` or `no_solution`, where the status used to read `optimal` always), and anything short of two proofs is a warning on every surface. Results whose two phases finish are unchanged;
+
+- the web page now shows the warnings of a result, above the metric cards, and the status of both solver phases. The API had been returning the warnings, but the page did not show them;
+
 - the test suite on a kernel-only install, without the optional API stack: the web page tests now skip there like the other API tests, instead of erroring on an undefined `TestClient`. The Windows CI job, the only one that installs the kernel alone, had been reporting success over that error, because PowerShell took the step's exit code from its last command only; every CI step now runs under bash with `-e` and `-o pipefail`, so any failing command fails its job. Nothing under `src/` changes.
 
 ## [0.1.0] - 2026-08-02
