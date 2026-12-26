@@ -100,18 +100,18 @@ is kept and the `message` of the phase says by how much it moved.
 Of the two phases, only the economic one can fail a run. A failed solve raises, and the run
 exits 1 with no artifacts written.
 
-### Infeasible
+### Infeasible, or a solve error
 
 ```text
-error: dispatch optimization failed with status 2: The problem is infeasible.
-(HiGHS Status 8: model_status is Infeasible; primal_status is None)
+error: dispatch optimization failed with status 2: The problem is infeasible. (HiGHS Status 8:
+model_status is Infeasible; primal_status is None); a schedule exists, so the solver failed on
+the numbers: check the inputs for a value that is far too large or too small
 ```
 
-There is no schedule satisfying all the constraints. This is a statement about your
-scenario, not about the solver. [Chapter 25](25-infeasibilities.md) covers the causes.
-
-Note that proving infeasibility still costs a solve. On a large scenario this is not a
-cheap error.
+This is a failure of the solver, not a statement about your scenario. The only scenario without
+a schedule is one whose battery cannot reach its terminal SOC, and that is refused before the
+solve, with the reason. Status 4, `Solve error`, is the same kind of failure and gives the same
+advice. [Chapter 25](25-infeasibilities.md) has both cases.
 
 ### Time limit reached without a schedule
 
