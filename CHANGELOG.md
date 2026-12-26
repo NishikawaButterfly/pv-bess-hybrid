@@ -18,6 +18,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - limits for a server. It works on one run at a time and answers a 503 with `Retry-After` to one more, which it used to start as well: several runs at once could take more memory than the machine has. `PV_BESS_MAX_CONCURRENT_RUNS` allows more. `PV_BESS_MAX_INTERVALS` lowers the longest horizon that a server accepts, and the live explorer allows a leap year of hours. `docs/benchmarks.md` says how much memory a run takes;
 
+- the inputs of a run in `summary.json`, in the answer of the API, and in a sheet of the Excel workbook. They have the names of the scenario file and the defaults filled in, so the published pair is enough to understand a run and to repeat it with the same hashes;
+
+- a warning when the horizon times `annualization_factor` is more than 10% away from the hours of a year. A day at the default factor of 1 passed for a whole year;
+
 - `tools/benchmark_dispatch.py`, which prints the results of `docs/benchmarks.md`: how long the optimizer takes for horizons of up to a year, how many linear and integer solves it needs, and what each phase proves;
 
 ### Changed

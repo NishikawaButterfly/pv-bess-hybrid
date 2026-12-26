@@ -131,6 +131,10 @@ is one day's worth.
 | 2,190 hours (a quarter) | 4 |
 | 8,760 hours | 1 |
 
+If the horizon times the factor is more than 10% away from 8,760 hours, `validate` and the
+run say so in a warning, with the factor that would cover the year. The figures are still
+calculated with your factor, because a plant may be meant to run for part of the year.
+
 The factor is an assertion that your period is representative of every period in the year.
 For a single summer day that assertion is plainly false, and the repository says so about
 its own sample. State the factor and its justification wherever you quote an annual number.
@@ -176,8 +180,8 @@ A workable order for a new scenario:
 ## Keeping scenarios organised
 
 There is no scenario library, no database, and no run index. A run directory holds
-`summary.json` and `dispatch.csv` and nothing that points back to the scenario file that
-produced it, other than the hashes.
+`summary.json` and `dispatch.csv`. They have the inputs and their hashes, and nothing that
+says which scenario file it was or where.
 
 The practical habit is one directory per scenario containing the JSON, the CSV, and the
 run output, with the dispatch hash recorded wherever the result is quoted. Anything more
