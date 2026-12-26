@@ -10,10 +10,12 @@ from typing import Any, Literal
 
 SCHEMA_VERSION = "1.0"
 MODEL_VERSION = "dispatch-milp-1.2"
+HOURS_PER_YEAR = 8_760
 _MAX_POWER_KW = 1_000_000_000.0
 _MAX_ENERGY_KWH = 1_000_000_000_000.0
 _MAX_ABSOLUTE_PRICE_EUR_PER_MWH = 1_000_000.0
 _MAX_MONETARY_INPUT_EUR = 1_000_000_000_000_000.0
+_MAX_CYCLES_PER_YEAR = 100_000.0
 
 
 def _require_finite(name: str, value: float) -> None:
@@ -72,6 +74,8 @@ class BatteryConfig:
     calendar_fade_fraction_per_year: float = 0.0
     cycling_fade_fraction_per_efc: float = 0.0
     minimum_capacity_fraction: float = 0.0
+    # What a warranty allows, in cycles of the nominal capacity. ``None`` sets no limit.
+    max_equivalent_full_cycles_per_year: float | None = None
 
     def __post_init__(self) -> None:
         for name in ("energy_capacity_kwh", "max_charge_power_kw", "max_discharge_power_kw"):
@@ -131,6 +135,20 @@ class BatteryConfig:
             _require_finite(name, value)
             if not 0 <= value < 1:
                 raise ValueError(f"{name} must be in [0, 1)")
+        if self.max_equivalent_full_cycles_per_year is not None:
+            name = "max_equivalent_full_cycles_per_year"
+            _require_finite(name, self.max_equivalent_full_cycles_per_year)
+            if self.max_equivalent_full_cycles_per_year <= 0:
+                raise ValueError(f"{name} must be greater than zero")
+            _require_at_most(name, self.max_equivalent_full_cycles_per_year, _MAX_CYCLES_PER_YEAR)
+
+    def discharge_limit_kwh(self, horizon_hours: float) -> float | None:
+        """DC energy that a horizon may take from the storage: its share of a year's cycles."""
+
+        if self.max_equivalent_full_cycles_per_year is None:
+            return None
+        share_of_year = horizon_hours / HOURS_PER_YEAR
+        return self.max_equivalent_full_cycles_per_year * share_of_year * self.energy_capacity_kwh
 
     @property
     def resolved_terminal_soc_fraction(self) -> float:

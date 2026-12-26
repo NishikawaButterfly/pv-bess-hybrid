@@ -96,14 +96,14 @@ class CycleLimitTests(unittest.TestCase):
         dispatch_module._validate_solution(two_peaks(cycles_a_year(1)), too_many)
 
     def test_only_a_limit_changes_the_hashes(self) -> None:
-        none, some, more = (two_peaks(limit) for limit in (None, 300, 365))
+        none, some, more = (two_peaks(limit) for limit in (None, 0.5, 300))
         for digest in (scenario_sha256, lambda scenario: analysis_sha256(scenario, ASSUMPTIONS)):
             self.assertEqual(len({digest(none), digest(some), digest(more)}), 3)
         published = [
             inputs_payload(scenario, ASSUMPTIONS)["battery"]["max_equivalent_full_cycles_per_year"]
             for scenario in (none, some)
         ]
-        self.assertEqual(published, [None, 300])
+        self.assertEqual(published, [None, 0.5])
 
     def test_a_limit_that_makes_no_sense_is_refused(self) -> None:
         for value in (0, -1, float("nan"), float("inf"), 100_001):
