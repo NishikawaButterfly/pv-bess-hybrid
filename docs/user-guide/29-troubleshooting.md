@@ -99,7 +99,7 @@ noted.
 | **Export energy exceeds PV energy** | Grid charging enabled | Bought energy resold; caveat the economics |
 | **Battery discharges before dawn** | Making room for negative-price or clipped PV later | Read the SOC curve alongside prices |
 | **Battery idle at a high price late in the horizon** | Terminal SOC constraint | Expected; inventory cannot be sold |
-| **Annual figures ten times too large or small** | `annualization_factor` wrong for the period | 365 for a day, ≈11.774 for a 31-day month, 1 for a year |
+| **Annual figures ten times too large or small** | `annualization_factor` wrong for the period | 365 for a day, ≈11.774 for a 31-day month, 1 for a year. The run warns when the horizon times the factor is not about a year |
 | **`-0.0` in the CSV** | Zero flow times a negative price | Cosmetic |
 | **SOC reads `4000.0000000000055`** | Floating-point residue | Cosmetic; tolerance is 1e-4 kWh |
 

@@ -71,6 +71,7 @@ A warning never changes a calculated value, never changes either provenance hash
 | --- | --- |
 | `discount_rate_fraction` above `1.0` | The rate was read as a percentage per year; a percentage was probably typed as a fraction |
 | `annual_opex_escalation_fraction` above `0.25` | The escalation was read as a percentage per year; a percentage was probably typed as a fraction |
+| The horizon times `annualization_factor` is more than 10% away from 8,760 hours | The annual figures stand for less or more than a year; the factor that would cover it is named |
 | The economic phase stopped at its time limit | The schedule is the best one that was found; the text says how much higher the operating value could be |
 | The refinement phase stopped early or failed | The operating value is that of the economic phase, but battery throughput was not minimized |
 

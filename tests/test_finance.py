@@ -352,7 +352,7 @@ class FinanceTests(unittest.TestCase):
         result = evaluate_financials(
             dispatch,
             scenario,
-            FinancialAssumptions(1_000, 100, 15, 8.0, 365),
+            FinancialAssumptions(1_000, 100, 15, 8.0, 4_380),
         )
         # A warning, never a refusal: the number is still calculated and returned.
         self.assertIsInstance(result.npv_eur, float)
@@ -373,7 +373,7 @@ class FinanceTests(unittest.TestCase):
                 result = evaluate_financials(
                     dispatch,
                     scenario,
-                    FinancialAssumptions(1_000, 100, 5, rate, 365),
+                    FinancialAssumptions(1_000, 100, 5, rate, 4_380),
                 )
                 self.assertEqual(result.warnings, ())
 
@@ -393,7 +393,7 @@ class FinanceTests(unittest.TestCase):
             dispatch,
             scenario,
             # 1 is how "one percent" is mistyped; the field accepts it as 100%/yr.
-            FinancialAssumptions(1_000, 100, 15, 0.08, 365, annual_opex_escalation_fraction=1.0),
+            FinancialAssumptions(1_000, 100, 15, 0.08, 4_380, annual_opex_escalation_fraction=1.0),
         )
         # A warning, never a refusal: the number is still calculated and returned.
         self.assertIsInstance(result.npv_eur, float)
@@ -418,7 +418,7 @@ class FinanceTests(unittest.TestCase):
                         100,
                         5,
                         0.08,
-                        365,
+                        4_380,
                         annual_opex_escalation_fraction=escalation,
                     ),
                 )
@@ -453,6 +453,33 @@ class FinanceTests(unittest.TestCase):
         # The shipped sample's rates: an 8% discount and a 2% escalation.
         base = FinancialAssumptions(1_000, 100, 15, 0.08, 365, annual_opex_escalation_fraction=0.02)
         self.assertEqual(assumption_warnings(base), ())
+
+    def test_a_factor_that_does_not_make_a_year_of_the_horizon_is_reported(self) -> None:
+        from pv_bess.finance import annualization_warnings
+
+        assumptions = FinancialAssumptions(1_000, 100, 5, 0.08)
+        cases = (
+            (24, 1.0, "the 24 modelled hours stand for 24 hours of a year", "365 would"),
+            (24, 3_650.0, "the 24 modelled hours stand for 87,600 hours of a year", "365 would"),
+            (744, 365.0, "the 744 modelled hours stand for 271,560 hours", "11.7742 would"),
+            (24, 365.0, None, None),
+            (744, 8_760 / 744, None, None),
+            (8_784, 1.0, None, None),
+            (28 * 24, 12.0, None, None),
+        )
+        for hours, factor, *texts in cases:
+            with self.subTest(hours=hours, factor=factor):
+                scenario = make_scenario([0.0] * hours, [50.0] * hours)
+                warnings = annualization_warnings(
+                    scenario, replace(assumptions, annualization_factor=factor)
+                )
+                self.assertEqual(len(warnings), 0 if texts[0] is None else 1)
+                for text in filter(None, texts):
+                    self.assertIn(text, warnings[0])
+
+        day = make_scenario([1_000.0] * 24, [50.0] * 24)
+        financial = evaluate_financials(optimize_dispatch(day), day, assumptions)
+        self.assertEqual(financial.warnings, annualization_warnings(day, assumptions))
 
     def test_fade_crossing_the_capacity_floor_is_rejected(self) -> None:
         scenario = make_scenario([2_000, 0], [20, 100])

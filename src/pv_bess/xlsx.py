@@ -184,7 +184,9 @@ class _SheetWriter:
 
     def section(self, title: str) -> None:
         self.next_row()
-        self._sheet.cell(row=self.next_row(), column=1, value=title).font = _BOLD_FONT
+        cell = self._sheet.cell(row=self.next_row(), column=1)
+        _write_text(cell, title)
+        cell.font = _BOLD_FONT
 
     def note(self, text: str) -> None:
         _write_text(self._sheet.cell(row=self.next_row(), column=1), text)
@@ -197,7 +199,7 @@ class _SheetWriter:
         number_format: str | None = None,
     ) -> None:
         row = self.next_row()
-        self._sheet.cell(row=row, column=1, value=label)
+        _write_text(self._sheet.cell(row=row, column=1), label)
         if value is None:
             self._sheet.cell(row=row, column=2, value="n/a")
         elif isinstance(value, str):
@@ -321,6 +323,18 @@ def _populate_summary_sheet(sheet: Any, summary: dict[str, Any]) -> None:
         writer.note(str(limitation))
 
 
+def _populate_inputs_sheet(sheet: Any, inputs: dict[str, dict[str, Any]]) -> None:
+    """List the inputs under the names that they have in a scenario file."""
+
+    _set_column_widths(sheet, (48, 44))
+    writer = _SheetWriter(sheet)
+    writer.header("Input", "Value")
+    for block, values in inputs.items():
+        writer.section(block)
+        for key, value in values.items():
+            writer.item(key, value)
+
+
 def _populate_cash_flow_sheet(sheet: Any, summary: dict[str, Any]) -> None:
     _set_column_widths(sheet, (8, 18))
     writer = _SheetWriter(sheet)
@@ -359,6 +373,9 @@ def build_workbook(summary: dict[str, Any], dispatch_rows: Sequence[dict[str, st
     workbook = Workbook()
     try:
         _populate_summary_sheet(workbook.active, summary)
+        # Version 0.1.0 published no inputs.
+        if "inputs" in summary:
+            _populate_inputs_sheet(workbook.create_sheet("Inputs"), summary["inputs"])
         _populate_cash_flow_sheet(workbook.create_sheet("Cash flows"), summary)
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ResultsFileError(f"summary.json is not a complete run summary: {exc!r}") from exc

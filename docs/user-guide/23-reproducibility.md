@@ -118,8 +118,10 @@ The minimum for a number you expect to defend:
 5. The `annualization_factor` and what period it scales, in words.
 
 Points 4 and 5 are the ones people skip. A hash proves two runs used the same inputs; it
-cannot tell you what those inputs were. `summary.json` does not echo the scenario values,
-so without the scenario file a hash is only a fingerprint of something you no longer have.
+cannot tell you what those inputs were. `summary.json` and `dispatch.csv` together can: the
+[`inputs` block](22-exporting-results.md#the-inputs-travel-with-the-results) and the
+schedule are enough to repeat the run. A summary of version 0.1.0 has no such block, and
+without its scenario file its hash is only a fingerprint of something you no longer have.
 
 ## Reproducing someone else's run
 

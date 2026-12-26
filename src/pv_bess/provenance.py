@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC
+import math
+from datetime import UTC, timedelta
 from typing import Any
 
 from pv_bess.models import FinancialAssumptions, Scenario
@@ -20,6 +21,20 @@ def scenario_payload(scenario: Scenario) -> dict[str, Any]:
 
     return {
         "name": scenario.name,
+        **_plant_payload(scenario),
+        "intervals": [
+            {
+                "timestamp": item.timestamp.astimezone(UTC).isoformat(),
+                "pv_power_kw": item.pv_power_kw,
+                "market_price_eur_per_mwh": item.market_price_eur_per_mwh,
+            }
+            for item in scenario.intervals
+        ],
+    }
+
+
+def _plant_payload(scenario: Scenario) -> dict[str, dict[str, Any]]:
+    return {
         "dataset": {
             "name": scenario.dataset.name,
             "source": scenario.dataset.source,
@@ -47,14 +62,6 @@ def scenario_payload(scenario: Scenario) -> dict[str, Any]:
             "import_limit_kw": scenario.grid.import_limit_kw,
             "allow_grid_charging": scenario.grid.allow_grid_charging,
         },
-        "intervals": [
-            {
-                "timestamp": item.timestamp.astimezone(UTC).isoformat(),
-                "pv_power_kw": item.pv_power_kw,
-                "market_price_eur_per_mwh": item.market_price_eur_per_mwh,
-            }
-            for item in scenario.intervals
-        ],
     }
 
 
@@ -85,6 +92,43 @@ def financial_payload(assumptions: FinancialAssumptions) -> dict[str, Any]:
     }
 
 
+def _fade_payload(scenario: Scenario) -> dict[str, Any]:
+    return {
+        "calendar_fade_fraction_per_year": scenario.battery.calendar_fade_fraction_per_year,
+        "cycling_fade_fraction_per_efc": scenario.battery.cycling_fade_fraction_per_efc,
+        "minimum_capacity_fraction": scenario.battery.minimum_capacity_fraction,
+    }
+
+
+def inputs_payload(
+    scenario: Scenario, assumptions: FinancialAssumptions
+) -> dict[str, dict[str, Any]]:
+    """Return what a reader needs to know of the inputs of a run.
+
+    The blocks have the names and the keys of a scenario file, with the defaults filled in.
+    The values of the time series are in the schedule, so here are its extent and its prices
+    in brief. Together they are enough to repeat the run.
+    """
+
+    payload = _plant_payload(scenario)
+    payload["battery"].update(_fade_payload(scenario))
+    prices = [item.market_price_eur_per_mwh for item in scenario.intervals]
+    end = scenario.intervals[-1].timestamp + timedelta(hours=scenario.interval_hours)
+    return {
+        **payload,
+        "financial": financial_payload(assumptions),
+        "time_series": {
+            "start": scenario.intervals[0].timestamp.isoformat(),
+            "end": end.isoformat(),
+            "interval_count": len(scenario.intervals),
+            "interval_hours": scenario.interval_hours,
+            "minimum_market_price_eur_per_mwh": min(prices),
+            "mean_market_price_eur_per_mwh": math.fsum(prices) / len(prices),
+            "maximum_market_price_eur_per_mwh": max(prices),
+        },
+    }
+
+
 def analysis_sha256(scenario: Scenario, assumptions: FinancialAssumptions) -> str:
     """Hash the dispatch scenario and all downstream financial assumptions together."""
 
@@ -96,11 +140,7 @@ def analysis_sha256(scenario: Scenario, assumptions: FinancialAssumptions) -> st
     # Zero fade is exactly the pre-fade financial model, so the block is added
     # only when fade is active and every earlier analysis hash stays valid.
     if battery.calendar_fade_fraction_per_year != 0 or battery.cycling_fade_fraction_per_efc != 0:
-        payload["battery_fade"] = {
-            "calendar_fade_fraction_per_year": battery.calendar_fade_fraction_per_year,
-            "cycling_fade_fraction_per_efc": battery.cycling_fade_fraction_per_efc,
-            "minimum_capacity_fraction": battery.minimum_capacity_fraction,
-        }
+        payload["battery_fade"] = _fade_payload(scenario)
     canonical = json.dumps(
         payload,
         allow_nan=False,

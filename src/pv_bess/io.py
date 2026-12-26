@@ -601,6 +601,7 @@ def write_results(
 
     output.mkdir(parents=True, exist_ok=True)
     financial_summary = asdict(financial)
+    inputs = financial_summary.pop("inputs")
     if financial.capacity_fade is None:
         # Without fade the summary keeps the schema of earlier releases exactly.
         del financial_summary["capacity_fade"]
@@ -611,6 +612,7 @@ def write_results(
         "analysis_input_sha256": financial.analysis_input_sha256,
         "schema_version": dispatch.schema_version,
         "model_version": dispatch.model_version,
+        "inputs": inputs,
         "solver": {
             "interface_name": dispatch.solver_interface_name,
             "interface_version": dispatch.solver_interface_version,

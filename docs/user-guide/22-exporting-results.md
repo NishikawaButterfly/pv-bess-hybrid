@@ -15,6 +15,7 @@ belong together and both carry both provenance hashes.
 | `generated_at_utc` | Wall-clock time of the run — the only non-deterministic field |
 | `scenario_name`, `schema_version`, `model_version` | Run identity |
 | `dispatch_input_sha256`, `analysis_input_sha256` | Provenance |
+| `inputs` | Everything that the run was given except the series itself: see [below](#the-inputs-travel-with-the-results) |
 | `solver` | Interface and backend versions, requested gap, per-phase status, message, achieved gap, objective |
 | `units` | The unit of every reported quantity |
 | `dispatch_summary` | 15 dispatch KPIs |
@@ -40,6 +41,18 @@ The pair is staged and rolled back together on ordinary errors, but fixed-path r
 of two files is not crash-atomic. **Compare the hashes in the two files before trusting
 them as a pair** — that is exactly why the hashes are repeated on every CSV row.
 
+### The inputs travel with the results
+
+`inputs` has the blocks `dataset`, `battery`, `grid` and `financial` of the scenario file,
+under the same names and with the defaults filled in. Its block `time_series` has the start,
+the end, the number and length of the intervals, and the lowest, mean and highest price.
+The PV power and the price of each interval are in `dispatch.csv`.
+
+So the pair is enough to repeat the run, without the files it came from: copy the four
+blocks to a new scenario, take `name` from `scenario_name`, and make the time series from
+the columns `timestamp`, `pv_power_kw` and `market_price_eur_per_mwh` of `dispatch.csv`.
+Both hashes come out the same. Version 0.1.0 did not publish the inputs.
+
 ## The Excel workbook
 
 ```bash
@@ -59,6 +72,7 @@ Three sheets:
 | Sheet | Contents |
 | --- | --- |
 | `Summary` | Run, Provenance, Solver, Dispatch KPIs, Financial KPIs, Capacity fade (when present), Limitations |
+| `Inputs` | The inputs of the run, under the names of the scenario file. A run of version 0.1.0 has none, and then there is no such sheet |
 | `Cash flows` | Year and cash flow, one row per year including year 0 |
 | `Dispatch` | The 15 per-interval columns, without the hash columns |
 
@@ -125,11 +139,6 @@ deliberately contains none. Any figure for a report is drawn by you from `dispat
 **No comparison artifact.** Comparing two runs means opening two `summary.json` files. There
 is no diff, no multi-run table, and no report that places scenarios side by side. Every
 comparison table in this guide was assembled by hand from separate run directories.
-
-**No scenario echo in the output.** `summary.json` records the scenario *name* and its
-hashes but not the input values themselves. You cannot reconstruct the battery capacity or
-the discount rate from a result — you need the scenario file that produced it. Keep them
-together.
 
 ## A workable filing habit
 

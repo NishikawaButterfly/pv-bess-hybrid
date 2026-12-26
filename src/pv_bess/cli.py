@@ -10,6 +10,7 @@ from typing import NoReturn
 
 from pv_bess.dispatch import DispatchOptimizationError, optimize_dispatch
 from pv_bess.finance import (
+    annualization_warnings,
     assumption_warnings,
     evaluate_financials,
     financial_precondition_errors,
@@ -168,7 +169,10 @@ def main(argv: list[str] | None = None) -> int:
                         "analysis_input_sha256": analysis_sha256(scenario, financial_assumptions),
                         # Inside the JSON document, not as a separate line:
                         # validate speaks one parseable object and nothing else.
-                        "warnings": list(assumption_warnings(financial_assumptions)),
+                        "warnings": [
+                            *assumption_warnings(financial_assumptions),
+                            *annualization_warnings(scenario, financial_assumptions),
+                        ],
                         "not_provable_without_solving": not_provable,
                     },
                     indent=2,

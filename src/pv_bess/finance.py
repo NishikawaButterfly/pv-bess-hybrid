@@ -13,7 +13,7 @@ from pv_bess.models import (
     FinancialResult,
     Scenario,
 )
-from pv_bess.provenance import analysis_sha256, scenario_sha256
+from pv_bess.provenance import analysis_sha256, inputs_payload, scenario_sha256
 
 # A rate above 100% per year is legal and occasionally intended, so it is
 # warned about rather than refused. The value is the boundary itself: 1.0 is a
@@ -34,12 +34,16 @@ PERCENTAGE_LIKE_RATE_THRESHOLD = 1.0
 # 100% operating-cost escalation is not, so the two are judged separately.
 PERCENTAGE_LIKE_OPEX_ESCALATION_THRESHOLD = 0.25
 
+HOURS_PER_YEAR = 8_760
+ANNUALIZATION_TOLERANCE = 0.1
+
 
 def assumption_warnings(assumptions: FinancialAssumptions) -> tuple[str, ...]:
     """Return plain-language warnings about inputs that are valid but probably mistyped.
 
-    This is the single place where warnings about assumptions are produced; those
-    about the solve come with the dispatch. It is deliberately not part
+    This is the single place where warnings about assumptions alone are produced;
+    the one that needs the horizon too is in :func:`annualization_warnings`, and
+    those about the solve come with the dispatch. It is deliberately not part
     of :func:`net_present_value`, which :func:`internal_rate_of_return` evaluates
     at rates well above the threshold while bisecting, and not part of
     :class:`~pv_bess.models.FinancialAssumptions` validation, which can only
@@ -73,6 +77,26 @@ def assumption_warnings(assumptions: FinancialAssumptions) -> tuple[str, ...]:
         )
 
     return tuple(warnings)
+
+
+def annualization_warnings(
+    scenario: Scenario, assumptions: FinancialAssumptions
+) -> tuple[str, ...]:
+    """Warn when the annualization factor does not make about a year of the horizon.
+
+    Twelve times the shortest month is 92% of a year, so a month times twelve stays silent.
+    """
+
+    hours = len(scenario.intervals) * scenario.interval_hours
+    factor = assumptions.annualization_factor
+    if abs(hours * factor / HOURS_PER_YEAR - 1) <= ANNUALIZATION_TOLERANCE:
+        return ()
+    return (
+        f"annualization_factor is {factor:g}, so the {hours:,g} modelled hours stand for "
+        f"{hours * factor:,.6g} hours of a year, which has {HOURS_PER_YEAR:,}; "
+        f"{HOURS_PER_YEAR / hours:g} would make them stand for the whole year. "
+        f"The annual cash flows, NPV, payback, and LCOS use {factor:g}.",
+    )
 
 
 def net_present_value(cash_flows_eur: Sequence[float], discount_rate_fraction: float) -> float:
@@ -319,6 +343,7 @@ def evaluate_financials(
     return FinancialResult(
         dispatch_input_sha256=dispatch.input_sha256,
         analysis_input_sha256=analysis_sha256(scenario, assumptions),
+        inputs=inputs_payload(scenario, assumptions),
         cash_flows_eur=tuple(cash_flows),
         npv_eur=npv_eur,
         irr_fraction=irr_fraction,
@@ -326,5 +351,9 @@ def evaluate_financials(
         discounted_payback_years=discounted_payback_years,
         lcos_eur_per_mwh=lcos_eur_per_mwh,
         capacity_fade=capacity_fade,
-        warnings=(*dispatch.warnings, *assumption_warnings(assumptions)),
+        warnings=(
+            *dispatch.warnings,
+            *assumption_warnings(assumptions),
+            *annualization_warnings(scenario, assumptions),
+        ),
     )
