@@ -8,6 +8,7 @@ import os
 import shutil
 import stat
 import tempfile
+import warnings
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import asdict
@@ -389,12 +390,26 @@ def load_sensitivity_spec(path: str | Path) -> SensitivitySpec:
     return parse_sensitivity_spec(payload)
 
 
+# The backup is not the longer one: where the staged name still fits into the longest path
+# that Windows takes, the backup must fit too, or it could not be removed.
+_STAGE_SUFFIX = ".stage.tmp"
+_BACKUP_SUFFIX = ".bak.tmp"
+
+
+class LeftBehindWarning(UserWarning):
+    """An earlier result was replaced, and could not be removed."""
+
+
+class PublicationError(RuntimeError):
+    """The results were not written, and the earlier ones could not all be put back."""
+
+
 def _stage_text(path: Path, content: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent,
         prefix=f".{path.name}.",
-        suffix=".stage.tmp",
+        suffix=_STAGE_SUFFIX,
         text=True,
     )
     temporary_path = Path(temporary_name)
@@ -414,7 +429,7 @@ def _reserve_backup_path(path: Path) -> Path:
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent,
         prefix=f".{path.name}.",
-        suffix=".backup.tmp",
+        suffix=_BACKUP_SUFFIX,
     )
     os.close(descriptor)
     backup_path = Path(temporary_name)
@@ -438,6 +453,20 @@ def _clear_read_only(function: Callable[..., object], path: str, error: BaseExce
     function(path)
 
 
+def _remove_file(path: Path) -> None:
+    """Remove a file or a link, and a read-only file on Windows as well.
+
+    A link is never followed, and a directory in the place of a file stays.
+    """
+
+    try:
+        path.unlink(missing_ok=True)
+    except PermissionError as exc:
+        if path.is_symlink() or path.is_junction() or path.is_dir():
+            raise
+        _clear_read_only(os.unlink, str(path), exc)
+
+
 def _remove_tree(path: Path) -> None:
     """Remove a directory this module staged, published, or moved aside, or a file in its place.
 
@@ -448,7 +477,7 @@ def _remove_tree(path: Path) -> None:
     if path.is_dir() and not path.is_symlink() and not path.is_junction():
         shutil.rmtree(path, onexc=_clear_read_only)
     else:
-        path.unlink(missing_ok=True)
+        _remove_file(path)
 
 
 def _write_new_text(path: Path, content: str) -> None:
@@ -470,7 +499,7 @@ def _stage_directory(target: Path, files: Iterable[tuple[str, str]]) -> Path:
 
     target.parent.mkdir(parents=True, exist_ok=True)
     staged = Path(
-        tempfile.mkdtemp(dir=target.parent, prefix=f".{target.name}.", suffix=".stage.tmp")
+        tempfile.mkdtemp(dir=target.parent, prefix=f".{target.name}.", suffix=_STAGE_SUFFIX)
     )
     try:
         for name, content in files:
@@ -506,7 +535,7 @@ def _publish_text_pair(
         if target in trees:
             _remove_tree(path)
         else:
-            path.unlink(missing_ok=True)
+            _remove_file(path)
 
     try:
         for target, content in artifacts:
@@ -541,15 +570,21 @@ def _publish_text_pair(
             except OSError as exc:
                 rollback_errors.append(exc)
         if rollback_errors:
-            raise RuntimeError(
+            raise PublicationError(
                 "result publication failed and rollback was incomplete; "
                 "preserve hidden backup files for recovery"
             ) from publication_error
         raise
     else:
         for target, backup in backups.items():
-            with suppress(OSError):
+            try:
                 discard(target, backup)
+            except OSError:
+                warnings.warn(
+                    f"the previous {target.name} could not be removed and is now {backup}",
+                    LeftBehindWarning,
+                    stacklevel=3,
+                )
     finally:
         for target, temporary_path in staged.items():
             with suppress(OSError):

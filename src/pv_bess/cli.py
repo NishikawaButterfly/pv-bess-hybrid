@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import warnings
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
@@ -17,6 +19,8 @@ from pv_bess.finance import (
     financial_precondition_errors,
 )
 from pv_bess.io import (
+    LeftBehindWarning,
+    PublicationError,
     ScenarioFileError,
     check_results_output,
     check_sensitivity_output,
@@ -164,10 +168,45 @@ def _compare(directories: Sequence[Path], output: Path, *, force: bool) -> int:
     return 0
 
 
+_LONGEST_WINDOWS_PATH = 259
+
+
+def _why_not_written(error: OSError, *, on_windows: bool = os.name == "nt") -> str:
+    """The reason that the system gives, and the file, but not the hidden name it had to have.
+
+    Windows answers a path that is too long with "No such file or directory", so the length
+    is said as well.
+    """
+
+    paths = [str(path) for path in (error.filename, error.filename2) if path]
+    if not paths:
+        return error.strerror or str(error)
+    path = next((path for path in paths if not Path(path).name.startswith(".")), paths[0])
+    reason = f"{error.strerror}: {path}"
+    if on_windows and len(path) > _LONGEST_WINDOWS_PATH:
+        reason += (
+            f"; the path has {len(path)} characters, and Windows takes "
+            f"{_LONGEST_WINDOWS_PATH} by default"
+        )
+    return reason
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "serve":
         return _serve(args.host, args.port)
+    with warnings.catch_warnings():
+        warnings.simplefilter("always", LeftBehindWarning)
+        warnings.showwarning = lambda message, *_, **__: _print_warnings([str(message)])
+        try:
+            return _run_command(args)
+        except OSError as exc:
+            _fail(f"the results were not written: {_why_not_written(exc)}")
+        except PublicationError as exc:
+            _fail(str(exc))
+
+
+def _run_command(args: argparse.Namespace) -> int:
     if args.command == "export-xlsx":
         return _export_xlsx(args.input, args.output, force=args.force)
     if args.command == "compare":
