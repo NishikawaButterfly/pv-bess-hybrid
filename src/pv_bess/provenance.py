@@ -16,11 +16,11 @@ def scenario_payload(scenario: Scenario) -> dict[str, Any]:
 
     The multi-year fade parameters never change the dispatch problem, so they are
     hashed by :func:`analysis_sha256` instead: two scenarios that differ only in
-    fade share one dispatch and therefore one dispatch-input hash.
+    fade share one dispatch and therefore one dispatch-input hash. The name of the
+    scenario is a label and changes nothing, so it is in neither hash.
     """
 
     return {
-        "name": scenario.name,
         **_plant_payload(scenario),
         "intervals": [
             {

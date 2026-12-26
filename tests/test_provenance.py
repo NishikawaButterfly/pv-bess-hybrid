@@ -85,11 +85,16 @@ class InputHashTests(unittest.TestCase):
             key: dict(reversed(value.items())) if isinstance(value, dict) else value
             for key, value in reversed(payload.items())
         }
-        series = SAMPLE.with_name("hourly.csv").read_text(encoding="utf-8")
+        header, *rows = SAMPLE.with_name("hourly.csv").read_text(encoding="utf-8").splitlines()
+        cells = [row.split(",") for row in rows]
+        lines = [
+            header,
+            *(f"{time},{float(pv):.3f},{float(price):.3f}" for time, pv, price in cells),
+        ]
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             (directory / "scenario.json").write_text(json.dumps(backwards), encoding="utf-8")
-            (directory / "hourly.csv").write_bytes("\r\n".join(series.splitlines()).encode())
+            (directory / "hourly.csv").write_bytes("\r\n".join(lines).encode())
             scenario, assumptions = load_scenario(directory / "scenario.json")
         sample, sample_assumptions = load_scenario(SAMPLE)
 
