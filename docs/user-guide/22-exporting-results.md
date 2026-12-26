@@ -1,6 +1,7 @@
 # 22. Exporting results
 
-Three artifacts exist: the run pair, the sensitivity pair with its optional schedules, and an optional Excel workbook.
+Four artifacts exist: the run pair, the sensitivity pair with its optional schedules, an optional Excel workbook of a run,
+and the comparison of several runs.
 This chapter covers what each contains and what you cannot get out of the product.
 
 ## The run pair
@@ -123,11 +124,57 @@ remains of it, stays beside it as a hidden `.schedules.*.backup.tmp`. A run with
 to an earlier table. Reading one is covered in
 [chapter 21](21-sensitivity.md#reading-a-retained-schedule).
 
+## Comparing runs
+
+`pv-bess compare` puts two or more completed runs side by side:
+
+```bash
+pv-bess compare --input results/base results/larger --output results/comparison
+```
+
+It writes `comparison.json` and `comparison.csv` with the same table. For the 24-hour sample
+beside the same plant with 30 MWh and a CAPEX of EUR 7,500,000, some of the rows of the CSV are:
+
+```text
+section,quantity,unit,base,larger,larger minus base
+run,scenario_name,,Synthetic 5 MW PV plus 5 MW / 20 MWh BESS,The same with 30 MWh,
+input,battery.energy_capacity_kwh,,20000.0,30000.0,
+input,financial.capex_eur,,5000000.0,7500000.0,
+result,incremental_operating_value_eur,EUR,764.5250000000001,1004.1874999999995,239.66249999999945
+result,npv_eur,EUR,-3818737.07961859,-5647639.277935305,-1828902.1983167147
+result,simple_payback_years,years,,,
+```
+
+- **Inputs.** Only those that differ are listed, under their names in the scenario file. When
+  the time series is another one, a row `time_series.sha256` says so, even if its prices are
+  the same in brief.
+- **Results.** Every dispatch and financial figure of the summaries, and its change from the
+  first run. A figure that does not exist, such as the payback of a project that never pays
+  back, is an empty cell in the CSV and `null` in the JSON.
+- **Names.** Each run is called after its directory, with a number when two directories have
+  the same name.
+
+The command reads the files of the runs and solves nothing. It takes up to 32 runs, and those
+downloaded from the [web explorer](11-running-web-explorer.md#downloading-a-run) too. It
+prints the warnings of each run, and one of its own when the runs:
+
+| Condition | Why it matters |
+| --- | --- |
+| come from different versions of the model | A difference can come from the model |
+| cover different lengths of time | Energies, cycles and operating values are those of the horizon; only the annual figures compare |
+| have the same inputs | A difference comes from the solver or the software |
+| include one of version 0.1.0 | It did not publish its inputs, so what differs in them is not listed |
+
+In the CSV, a text that begins with `=`, `+`, `-` or `@` has an apostrophe before it.
+Otherwise a spreadsheet would take the name of somebody else's scenario for a formula. The
+JSON has the text as it is.
+
 ## What you cannot export
 
 Worth knowing before you plan a deliverable around this tool.
 
-**No workbook for sensitivity results.** `export-xlsx` handles run directories only.
+**No workbook for sensitivity results or comparisons.** `export-xlsx` handles run
+directories only. The CSV of either opens in a spreadsheet.
 
 **No workbook from the web explorer.** It gives the run's `summary.json` and `dispatch.csv`;
 the workbook is made from them with `export-xlsx`. See
@@ -135,10 +182,6 @@ the workbook is made from them with `export-xlsx`. See
 
 **No charts anywhere durable.** The explorer draws SVG charts on screen; the workbook
 deliberately contains none. Any figure for a report is drawn by you from `dispatch.csv`.
-
-**No comparison artifact.** Comparing two runs means opening two `summary.json` files. There
-is no diff, no multi-run table, and no report that places scenarios side by side. Every
-comparison table in this guide was assembled by hand from separate run directories.
 
 ## A workable filing habit
 

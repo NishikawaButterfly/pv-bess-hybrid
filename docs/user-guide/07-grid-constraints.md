@@ -91,9 +91,9 @@ unclipped profile and let `export_limit_kw` do the work.
 
 **Model the limit you are contracted to, then test it.** A common study is whether a
 battery lets a plant accept a smaller connection. That is two scenarios with different
-`export_limit_kw` values, compared by hand — the model has no capability to optimise the
-connection size, and `export_limit_kw` is not in the sensitivity parameter set, so this
-comparison is manual scenario editing in every case.
+`export_limit_kw` values, solved one by one and put side by side with
+[`pv-bess compare`](22-exporting-results.md#comparing-runs). The model has no capability to
+optimise the connection size, and `export_limit_kw` is not in the sensitivity parameter set.
 
 ## What the point of connection does not model
 
