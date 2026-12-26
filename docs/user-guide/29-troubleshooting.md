@@ -69,7 +69,8 @@ noted.
 
 | Message | Status | Cause | Fix |
 | --- | --- | --- | --- |
-| `dispatch optimization failed with status 2: The problem is infeasible. (HiGHS Status 8: ...)` | 422 | For a validate-accepted scenario this indicates the solver failing numerically on extreme magnitudes, not a real infeasibility | See [chapter 25](25-infeasibilities.md); rescale extreme inputs |
+| `dispatch optimization failed with status 2: The problem is infeasible. (HiGHS Status 8: ...); a schedule exists, so the solver failed on the numbers: check the inputs for a value that is far too large or too small`, or the same with status 4 | 422 | The solver fails on inputs of extreme sizes | Look for a wrong unit; see [chapter 25](25-infeasibilities.md) |
+| `no schedule ends at terminal_soc_fraction = X: it needs N kWh more in the battery than at the start, and ... at most` | — | Only from `optimize_dispatch` in Python: the battery cannot reach its terminal SOC | Change the value that the message names, or lengthen the horizon |
 | `dispatch optimization failed with status 1: Time limit reached. (HiGHS Status 13: ...)` | 422 | The economic phase ran out of time before it found any schedule | Shorten the horizon; raise `--time-limit`; loosen `--mip-gap` |
 | `financial evaluation requires terminal SOC to equal initial SOC; inventory valuation is not implemented` | 422 | Terminal differs from initial — refused before any solve, and by `validate` | Set them equal, or omit `terminal_soc_fraction` |
 | `the fade parameters drive the year-N capacity fraction to X, below the validated minimum_capacity_fraction of Y; reduce the fade parameters or shorten project_life_years` | 422 | Fade crosses the floor — pre-solve whenever calendar fade alone breaches it, post-solve when the breach needs the cycling contribution | Do exactly what the message says. If it begins with `calendar fade alone drives`, the year is the latest one, so leave some margin |

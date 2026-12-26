@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import lil_matrix
 
+from pv_bess.feasibility import unreachable_terminal_soc
 from pv_bess.models import (
     MODEL_VERSION,
     SCHEMA_VERSION,
@@ -44,6 +45,8 @@ tolerance, and it then calls the problem infeasible.
 _AS_GOOD_AS_THE_BEST = 1e-8
 """The relative gap under which the economic schedule needs no refinement."""
 _SHORTEST_TIME_LIMIT_SECONDS = 1e-9
+_TIME_LIMIT_STATUS = 1
+"""SciPy's status for a solve that stopped at a limit."""
 
 
 class DispatchOptimizationError(RuntimeError):
@@ -633,6 +636,10 @@ def optimize_dispatch(
     if not isfinite(relative_mip_gap) or not 0 <= relative_mip_gap < 1:
         raise ValueError("relative_mip_gap must be in [0, 1)")
 
+    unreachable = unreachable_terminal_soc(scenario)
+    if unreachable is not None:
+        raise DispatchOptimizationError(unreachable)
+
     objective, integrality, bounds, constraints, index = _build_problem(scenario)
     economic = _solve_phase(
         objective,
@@ -644,8 +651,15 @@ def optimize_dispatch(
         time_limit_seconds=time_limit_seconds,
     )
     if economic.values is None:
+        explanation = (
+            ""
+            if economic.status_code == _TIME_LIMIT_STATUS
+            else "; a schedule exists, so the solver failed on the numbers: check the inputs for "
+            "a value that is far too large or too small"
+        )
         raise DispatchOptimizationError(
-            f"dispatch optimization failed with status {economic.status_code}: {economic.message}"
+            f"dispatch optimization failed with status {economic.status_code}: "
+            f"{economic.message}{explanation}"
         )
 
     primary_value_eur = float(objective @ economic.values)
