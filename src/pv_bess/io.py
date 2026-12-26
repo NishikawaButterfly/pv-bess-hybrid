@@ -12,8 +12,9 @@ from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import asdict
 from datetime import UTC, datetime
+from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from unicodedata import category
 
 from pv_bess.models import (
@@ -128,11 +129,38 @@ def _decoded(content: bytes, name: str) -> str:
         raise ScenarioFileError(f"{name} is not UTF-8 text: {exc}") from exc
 
 
+def _refuse_constant(name: str) -> NoReturn:
+    raise ValueError(f"{name} is not a number that JSON has")
+
+
+def _json_float(text: str) -> float:
+    value = float(text)
+    if not isfinite(value):
+        shown = text if len(text) <= 20 else f"{text[:20]}…"
+        raise ValueError(f"the number {shown} is out of range")
+    return value
+
+
+def _json_int(text: str) -> int:
+    _json_float(text)
+    return int(text)
+
+
 def _json_value(text: str) -> Any:
-    """Parse JSON text. A ``ValueError`` says why it cannot be read."""
+    """Parse JSON text. A ``ValueError`` says why it cannot be read.
+
+    Python alone would read ``NaN`` and ``Infinity``, which JSON does not have, ``1e400`` as
+    infinity, and whole numbers that no float can hold.
+    """
 
     try:
-        return json.loads(text, object_pairs_hook=_unique_json_object)
+        return json.loads(
+            text,
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_refuse_constant,
+            parse_float=_json_float,
+            parse_int=_json_int,
+        )
     except RecursionError as exc:
         raise ValueError("its values are nested too deeply") from exc
 

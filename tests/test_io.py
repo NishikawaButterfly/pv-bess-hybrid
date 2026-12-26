@@ -14,6 +14,7 @@ from pv_bess.io import (
     ScenarioFileError,
     load_scenario,
     load_sensitivity_spec,
+    parse_scenario,
     write_results,
 )
 from pv_bess.models import FinancialAssumptions
@@ -457,6 +458,32 @@ class InputOutputTests(unittest.TestCase):
         summary_path, dispatch_path = write_results(output, dispatch, financial)
         with dispatch_path.open(encoding="utf-8", newline="") as file:
             return json.loads(summary_path.read_text(encoding="utf-8")), list(csv.DictReader(file))
+
+    def test_a_number_that_json_or_a_float_does_not_have_is_refused_with_a_reason(self) -> None:
+        sample = self.sample.read_text(encoding="utf-8")
+        series = self.sample.with_name("hourly.csv").read_bytes()
+        cases = {
+            "NaN": "NaN is not a number that JSON has",
+            "Infinity": "Infinity is not a number that JSON has",
+            "-Infinity": "-Infinity is not a number that JSON has",
+            "1e400": "the number 1e400 is out of range",
+            "-" + "9" * 400: "the number -9999999999999999999… is out of range",
+            "9" * 5_000: "the number 99999999999999999999… is out of range",
+        }
+        for number, reason in cases.items():
+            with self.subTest(number=number[:20]):
+                scenario = sample.replace('"capex_eur": 5000000', f'"capex_eur": {number}')
+                self.assertNotEqual(scenario, sample)
+                with self.assertRaisesRegex(ScenarioFileError, f"invalid scenario JSON: {reason}"):
+                    parse_scenario(scenario.encode(), series)
+
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "spec.json"
+                    path.write_text(f'{{"parameters": [{number}]}}', encoding="utf-8")
+                    with self.assertRaisesRegex(
+                        SensitivitySpecError, f"invalid sensitivity spec JSON: {reason}"
+                    ):
+                        load_sensitivity_spec(path)
 
     def test_a_sensitivity_spec_nested_too_deeply_is_refused_with_a_reason(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
