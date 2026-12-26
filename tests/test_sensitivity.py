@@ -115,7 +115,7 @@ class SensitivityRunTests(unittest.TestCase):
             annual_fixed_opex_eur=10,
             project_life_years=5,
             discount_rate_fraction=0.08,
-            annualization_factor=365,
+            annualization_factor=4_380,
         )
 
     def test_base_run_equals_a_direct_kernel_run(self) -> None:
@@ -343,7 +343,8 @@ class SensitivityFinancialAndCostTests(unittest.TestCase):
 
     def test_scanned_rate_above_threshold_carries_the_warning_on_that_variant(self) -> None:
         spec = _spec({"discount_rate_fraction": {"values": [1.5]}})
-        result = run_sensitivity(self.scenario, self.assumptions, spec)
+        full_year = replace(self.assumptions, annualization_factor=4_380)
+        result = run_sensitivity(self.scenario, full_year, spec)
         self.assertEqual(result.warnings, ())
         self.assertEqual(result.base.warnings, ())
         (scanned,) = result.variants

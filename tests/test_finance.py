@@ -352,7 +352,7 @@ class FinanceTests(unittest.TestCase):
         result = evaluate_financials(
             dispatch,
             scenario,
-            FinancialAssumptions(1_000, 100, 15, 8.0, 365),
+            FinancialAssumptions(1_000, 100, 15, 8.0, 4_380),
         )
         # A warning, never a refusal: the number is still calculated and returned.
         self.assertIsInstance(result.npv_eur, float)
@@ -373,7 +373,7 @@ class FinanceTests(unittest.TestCase):
                 result = evaluate_financials(
                     dispatch,
                     scenario,
-                    FinancialAssumptions(1_000, 100, 5, rate, 365),
+                    FinancialAssumptions(1_000, 100, 5, rate, 4_380),
                 )
                 self.assertEqual(result.warnings, ())
 
@@ -393,7 +393,7 @@ class FinanceTests(unittest.TestCase):
             dispatch,
             scenario,
             # 1 is how "one percent" is mistyped; the field accepts it as 100%/yr.
-            FinancialAssumptions(1_000, 100, 15, 0.08, 365, annual_opex_escalation_fraction=1.0),
+            FinancialAssumptions(1_000, 100, 15, 0.08, 4_380, annual_opex_escalation_fraction=1.0),
         )
         # A warning, never a refusal: the number is still calculated and returned.
         self.assertIsInstance(result.npv_eur, float)
@@ -418,7 +418,7 @@ class FinanceTests(unittest.TestCase):
                         100,
                         5,
                         0.08,
-                        365,
+                        4_380,
                         annual_opex_escalation_fraction=escalation,
                     ),
                 )

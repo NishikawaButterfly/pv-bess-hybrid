@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import pairwise
 from math import isfinite
-from typing import Literal
+from typing import Any, Literal
 
 SCHEMA_VERSION = "1.0"
 MODEL_VERSION = "dispatch-milp-1.1"
@@ -420,6 +420,7 @@ class CapacityFadeSummary:
 class FinancialResult:
     dispatch_input_sha256: str
     analysis_input_sha256: str
+    inputs: dict[str, dict[str, Any]]
     cash_flows_eur: tuple[float, ...]
     npv_eur: float
     irr_fraction: float | None

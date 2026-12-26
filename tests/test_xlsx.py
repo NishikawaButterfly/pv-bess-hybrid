@@ -197,6 +197,20 @@ class ExportXlsxCommandTests(unittest.TestCase):
                     self.assertEqual(shown[key], value)
 
     @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
+    def test_a_name_of_an_input_that_looks_like_a_formula_stays_a_text(self) -> None:
+        from openpyxl import load_workbook
+
+        with tempfile.TemporaryDirectory() as directory:
+            run_copy = self._changed_run(directory, inputs={"=1+1": {"=2+2": "=3+3"}})
+            target = Path(directory) / "report.xlsx"
+            self.assertEqual(self._export(run_copy, target), 0)
+            sheet = load_workbook(target)["Inputs"]
+            cells = [cell for row in sheet for cell in row if str(cell.value).startswith("=")]
+
+        self.assertEqual([cell.value for cell in cells], ["=1+1", "=2+2", "=3+3"])
+        self.assertEqual({cell.data_type for cell in cells}, {"s"})
+
+    @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
     def test_a_run_of_an_earlier_release_has_no_sheet_of_inputs(self) -> None:
         from openpyxl import load_workbook
 

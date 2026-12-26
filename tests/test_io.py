@@ -397,6 +397,8 @@ class InputOutputTests(unittest.TestCase):
         }
         original = json.loads(self.sample.read_text(encoding="utf-8"))
         original["battery"].update(fade)
+        # Without a value of its own, the final state of charge is the initial one.
+        del original["battery"]["terminal_soc_fraction"]
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             series = self.sample.with_name("hourly.csv").read_text(encoding="utf-8")
@@ -416,6 +418,8 @@ class InputOutputTests(unittest.TestCase):
             repeated, repeated_rows = self._run(again, directory / "repeated")
 
         self.assertEqual(copied.keys(), original.keys())
+        battery = summary["inputs"]["battery"]
+        self.assertEqual(battery["terminal_soc_fraction"], battery["initial_soc_fraction"])
         del summary["generated_at_utc"], repeated["generated_at_utc"]
         self.assertEqual(repeated, summary)
         self.assertEqual(repeated_rows, rows)
