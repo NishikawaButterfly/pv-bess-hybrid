@@ -13,11 +13,15 @@ EUR 2,664.625 of operating value.
 **Refinement phase.** Holds the operating value at the first phase's optimum and minimises
 battery throughput. Its objective is in MWh-equivalent throughput: the sample's `18.375`.
 
-The second phase exists because a MILP usually has many schedules achieving the same
+The second phase exists because there are usually many schedules achieving the same
 optimal value. Without it, the model could report a schedule that cycles the battery for no
 gain, and two identical runs could report different schedules. It is what makes the output
-[reproducible](23-reproducibility.md), and it is also the phase that dominates runtime on
-long horizons.
+[reproducible](23-reproducibility.md).
+
+Each phase starts with a linear solve, which takes seconds even for a full year. That proves
+the schedule, unless it pays to lose energy: at very negative prices, with grid charging and a
+full battery. Then an integer solve decides, and it can take long.
+[Methodology](../methodology.md#how-each-phase-is-solved) says why the linear solve is a proof.
 
 **A result is published when the economic phase returns a schedule** and the post-solve
 invariants pass. The refinement can only improve on it. The economic schedule already meets
@@ -58,26 +62,25 @@ A gap of `0.0` in both phases means the solver proved optimality and your `--mip
 setting was irrelevant. A non-zero value means the solver stopped at a proved bound rather
 than a proved optimum, and the reported schedule may not be the best one.
 
-Small non-zero gaps are normal floating-point residue rather than a real optimality gap:
-one run reported `1.1887324003652197e-16` in its economic phase, another
-`1.804324164673518e-15` in refinement. Both are numerically zero. A gap of `1e-3` would be
-a different matter.
+Small non-zero gaps are normal floating-point residue rather than a real optimality gap.
+In refinement, the bundled day reported `1.9334496211159188e-16` and the bundled month
+`1.1222896304268438e-13`. Both are numerically zero. A gap of `1e-3` would be a different
+matter.
 
 ## A phase that stops early
 
 The time limit applies **per phase**, so the worst case is twice what you set.
 
-On long horizons it is usually the *refinement* that runs out of time. The published
-[benchmarks](../benchmarks.md) show the economic phase scaling roughly linearly while
-refinement grows super-linearly beyond about 2,000 intervals: at 8,760 hours one measured
-run spent 13.72 s on economics and 176.69 s on refinement, and an identical repeat found no
-refinement solution at all within 1,200 s per phase. Such a run ends with exit code 0, both
-artifacts and a warning:
+A phase that needs an integer solve can run out of time, and it is usually the *refinement*
+that does. The published [benchmarks](../benchmarks.md) have such a plant: it charges from
+the grid, and the price is EUR -200/MWh for six hours on one day in ten. For a month of it,
+the economic phase is proved and the refinement is not. Such a run ends with exit code 0,
+both artifacts and a warning:
 
 ```text
 warning: the refinement phase stopped at its time limit: the operating value is that of the
-economic phase, but battery throughput was not minimized, and another schedule of the same
-value may use the battery less.
+economic phase, but battery throughput was not minimized, and the same value may be possible
+with up to 3.28% less.
 ```
 
 The operating value is not affected. What depends on how much the battery works may be:
@@ -181,10 +184,9 @@ Measured on the guide's reference machine, wall clock including interpreter star
 | Synthetic month | 744 | 2.7 s |
 | Sensitivity, 11 rows over 24 intervals (7 solves; financial rows share the base solve) | 168 solved | 2.1 s |
 
-The published per-phase benchmarks give the shape beyond that: 2.75 s at a quarter, 22.5 s
-at half a year, and an unreliable 191 s at a full year.
+The published [benchmarks](../benchmarks.md) give the shape beyond that, without the start-up:
+about 2 s at a quarter, 4 s at half a year and 7 s at a full year.
 
 **Practical advice for long horizons:** start with the default 60 s and read the status of
-both phases. If only the refinement stopped early, the operating value already stands. Raising
-`--time-limit` helps only when the solve was going to finish anyway; the published evidence is
-that at 8,760 intervals the refinement often is not.
+both phases. If only the refinement stopped early, the operating value already stands. More
+time narrows the gap of an integer solve, but may not close it.

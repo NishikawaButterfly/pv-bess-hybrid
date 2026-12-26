@@ -40,7 +40,7 @@ The negative sample NPV is intentional evidence that the software reports the co
 
 ## Monthly sample anchor
 
-The synthetic 744-hour fixture in `sample-data/monthly/` is anchored the same way. CI regenerates the CSV from `tools/make_synthetic_year.py` (seed 2026, March slice) and requires byte equality, verifies both fixture hashes, and solves a one-week slice. The full-month solve runs only when `PV_BESS_RUN_SLOW_TESTS=1` is set; its expected values are asserted in `tests/test_monthly_sample.py` and measured runtimes per horizon are published in [benchmarks](benchmarks.md).
+The synthetic 744-hour fixture in `sample-data/monthly/` is anchored the same way. CI regenerates the CSV from `tools/make_synthetic_year.py` (seed 2026, March slice) and requires byte equality, verifies both fixture hashes, and solves a one-week slice and the full month. The expected values are asserted in `tests/test_monthly_sample.py`. `tests/test_linear_proof.py` solves the full synthetic year, with and without grid charging, and requires a proof of both phases inside the default time limit. Measured runtimes per horizon are published in [benchmarks](benchmarks.md).
 
 ## Numerical tolerances
 

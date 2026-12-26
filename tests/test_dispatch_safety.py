@@ -196,8 +196,10 @@ class DispatchSafetyTests(unittest.TestCase):
         scenario = make_scenario([0, 0], [0, 0])
         real_milp = dispatch_module.milp
 
-        def solve_without_gap(*args: object, **kwargs: object) -> object:
-            result = real_milp(*args, **kwargs)
+        def solve_without_gap(**kwargs: object) -> object:
+            result = real_milp(**kwargs)
+            if kwargs["integrality"] is None:
+                result.status = 4
             result.mip_gap = None
             return result
 

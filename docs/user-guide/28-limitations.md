@@ -80,21 +80,23 @@ layer only; the dispatch schedule never sees them. See
 **One grid limit for the whole horizon.** No time-of-day capacity, no curtailment
 instructions, no interruptible connection.
 
-## The horizon problem
+## One solve for one period
 
-A 100,000-row input is accepted, but the practical single-solve limit is far lower — around
-2,000 intervals, roughly a quarter, on modest hardware. A full 8,760-hour year is
-unreliable: one benchmark run finished in 191 seconds and an identical repeat found no
-refinement solution within 1,200 seconds per phase.
+The solver takes a full 8,760-hour year in about ten seconds and proves both phases
+([benchmarks](../benchmarks.md)). Three limits remain.
 
-This is not a minor inconvenience; it shapes how the tool can be used. Annual studies must
-model a representative period and annualise, which means:
+**A shorter period stands for the whole year.** Then the annualization factor carries a
+seasonality assumption that nothing validates, state of charge is not carried across
+seasons, and a single peak-price week is not seen in the context of the year around it.
+Model the year if you have the data.
 
-- the annualization factor carries a seasonality assumption that nothing validates;
-- state of charge cannot be carried across seasons;
-- a single peak-price week cannot be evaluated in the context of the year around it.
+**One period stands for the whole project.** Every project year repeats the modelled one, at
+the same prices.
 
-No rolling-horizon or chunked-solve mode exists. The repository names it as future work.
+**Some plants need an integer solve.** With grid charging and long spells of very negative
+prices, it can pay to lose energy, and an integer solve decides. It can reach the time limit.
+The result then says how far from the best schedule it can be
+([chapter 24](24-solver-status.md#a-phase-that-stops-early)).
 
 ## Limitations you can partly work around
 

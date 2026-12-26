@@ -50,11 +50,24 @@ degradation reserve = battery export / discharge efficiency
                       * EUR per MWh DC discharged / 1000
 ```
 
-The optimizer therefore maximizes market value less the explicit degradation reserve. A second MILP holds the operating value at the first phase's optimum and minimizes battery throughput plus a hundredth of the curtailed energy. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective. The curtailment term decides where the value is the same either way, which is at a price of zero: PV that the grid can take is exported instead of curtailed. At a hundredth it never pays to charge a MWh only to save it. The `objective_value` of this phase is throughput alone.
+The optimizer therefore maximizes market value less the explicit degradation reserve. A second solve holds the operating value at the first phase's optimum and minimizes battery throughput plus a hundredth of the curtailed energy. This prevents arbitrary zero-value cycling without embedding a hidden commercial penalty in the primary objective. The curtailment term decides where the value is the same either way, which is at a price of zero: PV that the grid can take is exported instead of curtailed. At a hundredth it never pays to charge a MWh only to save it. The `objective_value` of this phase is throughput alone.
 
-The economic schedule meets every constraint of the second MILP, so it stands in when that solve gives nothing better: when it stops at its time limit, when it fails, or when its schedule moves the operating value by more than EUR 0.000001. A phase that stops at its time limit with a schedule keeps it, with the gap that the solver still had. Each phase records what it proved, and anything short of a proof is reported as a warning.
+The economic schedule meets every constraint of the second solve, so it stands in when that solve gives nothing better: when it stops at its time limit, when it fails, or when its schedule moves the operating value by more than EUR 0.000001. A phase that stops at its time limit with a schedule keeps it, with the gap that the solver still had. Each phase records what it proved, and anything short of a proof is reported as a warning.
 
 Negative prices are supported. Voluntary curtailment is allowed, so the model does not force uneconomic export.
+
+### How each phase is solved
+
+The two binary variables make each phase a mixed-integer problem, which can take very long on a full year. So each phase starts with its linear relaxation, where `charge_mode` and `import_mode` can have any value from 0 to 1. Every schedule meets the constraints of the relaxation, so none can be better than its solution. If that solution goes one way in every interval, it is a schedule itself, and it is the best one.
+
+The solution of the relaxation can go both ways in two cases:
+
+- **Importing and exporting PV in one interval** is worth the same as charging from that PV, because one price applies to both directions. The optimizer replaces the first with the second, so this case costs no proof.
+- **Charging and discharging in one interval** only loses energy. That pays where grid charging is allowed, the battery is too full to go on charging, and the price is below `-reserve * charge efficiency / (1 - charge efficiency * discharge efficiency)`. The plant then earns more on the energy it loses than the degradation reserve takes. For the battery of the monthly sample, that price is EUR -122/MWh.
+
+In the second case an integer solve decides, in what is left of the time limit. The solver accepts 0.9999999 for 1 there, which leaves room for a small flow in the other direction. If there is one, the flows are solved again with the directions rounded to 0 and 1. If the integer solve stops early, the gap of its schedule is measured against the better of two bounds: the value of the relaxation, and the bound that the integer solve reached.
+
+The second phase holds the operating value exactly. On long horizons the solver can refuse that, because of rounding below its own tolerance. The phase then accepts a loss of up to EUR 0.0000001. It returns the economic schedule itself if no other is better.
 
 ## Baseline and KPIs
 
@@ -102,7 +115,7 @@ fade per year = calendar fade + cycling fade * annual EFC
 capacity fraction(n) = 1 - fade per year * (n - 1)
 ```
 
-Year 1 always runs at full capacity, and cycling fade accrues at the year-one annualized cycle count in every year — a first-order simplification that slightly overstates fade late in the project life. The dispatch is not re-solved per year: each year reuses the representative schedule and scales its incremental operating benefit, its variable cost, and its discharged energy by the same capacity fraction, so the NPV cash flows and both sides of the LCOS ratio follow one trajectory ([limitations.md](limitations.md) explains why re-solving is deferred). If any project year's fraction would fall below the validated `minimum_capacity_fraction`, the evaluation stops with an error instead of silently flooring.
+Year 1 always runs at full capacity, and cycling fade accrues at the year-one annualized cycle count in every year — a first-order simplification that slightly overstates fade late in the project life. The dispatch is not re-solved per year: each year reuses the representative schedule and scales its incremental operating benefit, its variable cost, and its discharged energy by the same capacity fraction, so the NPV cash flows and both sides of the LCOS ratio follow one trajectory ([limitations.md](limitations.md) says what that leaves out). If any project year's fraction would fall below the validated `minimum_capacity_fraction`, the evaluation stops with an error instead of silently flooring.
 
 ### Worked example
 

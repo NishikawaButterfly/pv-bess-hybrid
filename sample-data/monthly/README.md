@@ -18,9 +18,7 @@ March was chosen because it sits near the annual average of the synthetic season
 
 ## Why a month and not the full year
 
-The full 8,760-hour year produced by the same generator was benchmarked and is not committed as a fixture: its throughput-refinement solve phase is unreliable at that horizon on the reference hardware — one run finished in about three minutes, while an identical repeat run found no feasible refinement solution within a 1,200-second per-phase limit. The month solves in about one second. Measured timings per horizon are published in [docs/benchmarks.md](../../docs/benchmarks.md).
-
-The month solves comfortably inside the default 60-second limit. CI solves a one-week slice; the full-month solve runs when `PV_BESS_RUN_SLOW_TESTS=1` is set.
+A month is enough to show the calculation, and its 744 rows can still be read. The solver is not the reason: it takes about a second for the month and about ten seconds for the full year. The year is not committed because the generator writes it when it is needed. CI does so, and solves both. Measured times per horizon are published in [docs/benchmarks.md](../../docs/benchmarks.md).
 
 ## License
 

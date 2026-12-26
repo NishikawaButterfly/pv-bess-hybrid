@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import os
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -53,10 +52,6 @@ class MonthlySampleTests(unittest.TestCase):
         self.assertAlmostEqual(summary.ending_soc_kwh, 10_000)
         self.assertAlmostEqual(summary.curtailed_energy_mwh, 0)
 
-    @unittest.skipUnless(
-        os.environ.get("PV_BESS_RUN_SLOW_TESTS"),
-        "set PV_BESS_RUN_SLOW_TESTS=1 to solve the full 744-hour month",
-    )
     def test_full_month_solves_end_to_end(self) -> None:
         scenario, assumptions = load_scenario(_FIXTURE_DIRECTORY / "scenario.json")
         dispatch = optimize_dispatch(scenario)

@@ -1,6 +1,48 @@
 # Solver benchmarks
 
-The roadmap requires benchmarking a complete 8,760-interval scenario and publishing the hardware, runtime, solver gap, and input hash. This page records those measurements and explains why the committed large fixture is a month rather than a year.
+This page says how long the optimizer takes for up to a full year, and what it proves in that time. `tools/benchmark_dispatch.py` prints the results.
+
+## Results
+
+| Intervals | Case | Solves | Wall clock | CPU time | Economic phase | Refinement phase |
+| ---: | --- | ---: | ---: | ---: | --- | --- |
+| 24 | PV only | 2 + 0 | 0.03 s | 0.03 s | optimal | optimal |
+| 24 | Grid charging | 2 + 0 | 0.02 s | 0.02 s | optimal | optimal |
+| 24 | Paid to burn | 2 + 2 | 0.73 s | 0.73 s | optimal | optimal |
+| 168 | PV only | 2 + 0 | 0.15 s | 0.06 s | optimal | optimal |
+| 168 | Grid charging | 2 + 0 | 0.10 s | 0.09 s | optimal | optimal |
+| 168 | Paid to burn | 2 + 2 | 2.42 s | 2.42 s | optimal | optimal |
+| 744 | PV only | 2 + 0 | 0.37 s | 0.36 s | optimal | optimal |
+| 744 | Grid charging | 2 + 0 | 0.46 s | 0.47 s | optimal | optimal |
+| 744 | Paid to burn | 2 + 2 | 62.83 s | 58.12 s | optimal | feasible, gap 0.00017 |
+| 2,190 | PV only | 2 + 0 | 1.49 s | 1.05 s | optimal | optimal |
+| 2,190 | Grid charging | 2 + 0 | 2.11 s | 1.66 s | optimal | optimal |
+| 2,190 | Paid to burn | 2 + 2 | 82.52 s | 73.92 s | optimal | feasible, gap 0.046 |
+| 4,380 | PV only | 3 + 0 | 6.06 s | 3.77 s | optimal | optimal |
+| 4,380 | Grid charging | 3 + 0 | 8.36 s | 5.12 s | optimal | optimal |
+| 4,380 | Paid to burn | 2 + 2 | 118.34 s | 107.95 s | optimal | feasible, gap 0.049 |
+| 8,760 | PV only | 3 + 0 | 9.87 s | 8.33 s | optimal | optimal |
+| 8,760 | Grid charging | 3 + 0 | 13.71 s | 12.33 s | optimal | optimal |
+| 8,760 | Paid to burn | 2 + 1 | 64.57 s | 88.22 s | feasible, gap 0.012 | optimal |
+| 35,040 | PV only | 3 + 0 | 47.46 s | 43.50 s | optimal | optimal |
+| 35,040 | Grid charging | 2 + 0 | 56.91 s | 50.08 s | optimal | optimal |
+| 35,040 | Paid to burn | 2 + 1 | 96.64 s | 127.16 s | feasible, gap 0.015 | optimal |
+
+"Solves" counts the linear solves and the integer ones of both phases. The time limit was the default, 60 seconds per phase.
+
+There are three cases:
+
+- **PV only**: the battery charges from the PV alone, as in the monthly sample.
+- **Grid charging**: the battery can also charge from the grid, up to the export limit.
+- **Paid to burn**: with grid charging, and a price of EUR -200/MWh from 10:00 to 16:00 on one day in ten. This is a stress test and not a market.
+
+## What the results say
+
+- **A full year takes seconds, with a proof of both phases.** That is so with and without grid charging: about ten seconds for 8,760 hours, and about 50 for the 35,040 quarter hours of the year.
+- **A linear solve is enough, unless it pays to lose energy.** [Methodology](methodology.md#how-each-phase-is-solved) says why it is a proof.
+- **Where it pays to lose energy, an integer solve decides, and it can reach the time limit.** The plant has to be paid to import, at a price below EUR -122/MWh for this battery, for longer than the battery takes to fill. The result then has a schedule, a warning, and how far from the best the schedule can be. In the stress test, the operating value is within 1.2% of the best one for the 8,760 hours, and within 1.5% for the 35,040 quarter hours.
+
+Version 0.1.0 used integer solves alone. On this computer it took 191 seconds for the year at best, and a repeat of the same run found no schedule in the second phase in 1,200 seconds.
 
 ## Environment
 
@@ -10,37 +52,25 @@ The roadmap requires benchmarking a complete 8,760-interval scenario and publish
 | Memory | 8 GB |
 | Operating system | Windows 10, 64-bit |
 | Python | 3.13.3 |
-| NumPy / SciPy | 2.5.1 / 1.18.0 |
+| NumPy / SciPy | 2.5.5 / 1.18.1 |
 | HiGHS backend | 1.12.0 |
-| Model version | `dispatch-milp-1.0` |
+| Model version | `dispatch-milp-1.1` |
 | Requested relative MIP gap | `1e-8`, presolve enabled |
+
+The computer had other work during these runs, so CPU time says more than the wall clock. An integer solve can use several threads, and its CPU time can then exceed the wall clock.
 
 ## Method
 
-All horizons use the deterministic synthetic year produced by `tools/make_synthetic_year.py` with seed 2026. Shorter horizons are the first N hours of that year with the battery, grid, and degradation configuration of `sample-data/monthly/scenario.json`. Each row is a single-process wall-clock measurement with no concurrent load. The economic and refinement columns time the two `scipy.optimize.milp` calls; the total additionally includes problem construction and post-solve validation.
+All horizons come from the deterministic synthetic year that `tools/make_synthetic_year.py` produces with seed 2026. The plant is that of `sample-data/monthly/scenario.json`. Shorter horizons are the first N hours of the year. The 35,040 intervals are the same year with each hour split in four, each with the PV power and the price of the hour. A time includes the construction of the problem and the checks of the result, and not the start of Python.
 
-## Results
-
-| Horizon | Economic phase | Refinement phase | Total wall clock |
-| --- | ---: | ---: | ---: |
-| 24 h | 0.02 s | 0.02 s | 0.04 s |
-| 168 h (week) | 0.04 s | 0.03 s | 0.08 s |
-| 744 h (month) | 0.19 s | 0.20 s | 0.58 s |
-| 2,190 h (quarter) | 1.20 s | 1.04 s | 2.75 s |
-| 4,380 h (half year) | 3.44 s | 18.62 s | 22.54 s |
-| 8,760 h (full year) | 13.72 s | 176.69 s | 191.18 s (best case; see below) |
-
-Every completed solve proved a relative MIP gap of 0.0 in both phases. Peak working-set memory observed during full-year attempts was about 245 MiB.
-
-The full-year result is not dependable. One run completed in 191 seconds, but an identical repeat run of the same problem found no feasible refinement solution within a 1,200-second per-phase limit and was aborted, and an earlier draft of the price series (different jitter and midday-depression depth) also produced no refinement incumbent within 280 seconds. The economic phase scales roughly linearly; the throughput-refinement phase dominates beyond roughly 2,000 intervals, grows super-linearly, and its runtime is highly sensitive to the price series and solver environment.
-
-## Consequences
-
-- The committed large fixture is the 744-hour month in `sample-data/monthly/`, which solves in about one second — comfortably inside the default 60-second limit. CI solves a one-week slice; the full-month solve runs with `PV_BESS_RUN_SLOW_TESTS=1`.
-- A full-year fixture is not committed: on the reference hardware it can exceed any practical time limit, and a sample that fails its own documented run would be worse than none.
-- Practical single-solve horizons on modest hardware are currently up to roughly a quarter (about 2,000 intervals). For longer studies, a rolling-horizon (chunked) solve with state-of-charge hand-off between windows would bound refinement time; that decomposition is future work and is not implemented.
+The committed large fixture is the 744-hour month in `sample-data/monthly/`. CI solves it, and also the full year with and without grid charging (`tests/test_linear_proof.py`).
 
 ## Reproduction
+
+```bash
+python tools/benchmark_dispatch.py
+python tools/benchmark_dispatch.py --hours 8760 --quarter-hours
+```
 
 Committed monthly fixture (hashes are also asserted by the test suite):
 
@@ -49,12 +79,10 @@ Committed monthly fixture (hashes are also asserted by the test suite):
 | Dispatch input SHA-256 | `45d62c07d58c8f381138cc54da10605c4a2fd5d75e38b84ef15ee45801964958` |
 | Complete analysis SHA-256 | `a9b25aaec1e112250cd3bf2b3dc024fa27e4f6e8e69fe6ea01a6306b8a26e884` |
 
-Full-year benchmark scenario: generate the year CSV, copy `sample-data/monthly/scenario.json` next to it, and change only `time_series_csv` to the generated file and `annualization_factor` to 1. `pv-bess validate` then reports dispatch input SHA-256 `ae2cb81d51cf618fd59092f7159e03a8489a75dc92e0bcadcc08ef7bb852b507` for 8,760 intervals.
+The full year as a scenario of its own: generate the year CSV, copy `sample-data/monthly/scenario.json` next to it, and change only `time_series_csv` to the generated file and `annualization_factor` to 1. `pv-bess validate` then reports dispatch input SHA-256 `ae2cb81d51cf618fd59092f7159e03a8489a75dc92e0bcadcc08ef7bb852b507` for 8,760 intervals.
 
 ```bash
 python tools/make_synthetic_year.py --seed 2026 --output year.csv
 pv-bess validate --scenario scenario.json
-pv-bess run --scenario scenario.json --output results/annual --time-limit 1200
+pv-bess run --scenario scenario.json --output results/annual
 ```
-
-The last command may or may not finish, which is precisely the published finding.

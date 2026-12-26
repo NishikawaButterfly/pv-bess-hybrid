@@ -121,11 +121,12 @@ error: time_limit_seconds must be finite and greater than zero
 error: relative_mip_gap must be in [0, 1)
 ```
 
-`--time-limit` applies to each of the two phases separately. The throughput-refinement
-phase is the one that dominates on long horizons. A run whose refinement runs out of time
-keeps the economic optimum and prints a warning — see [solver status](24-solver-status.md).
+`--time-limit` applies to each of the two phases separately. A full year of hours needs
+about ten seconds in all. The limit matters for a plant that charges from the grid through
+long spells of very negative prices. A run whose refinement runs out of time keeps the
+economic optimum and prints a warning — see [solver status](24-solver-status.md).
 
-Loosening `--mip-gap` is the usual first move on a slow scenario, but note that it does not
+Loosening `--mip-gap` can help such a scenario, but note that it does not
 change the run's identity: raising it to 0.1 on the sample produced a **byte-identical**
 `dispatch.csv`, with the only difference in `summary.json` being the recorded
 `requested_relative_mip_gap` itself. The gap is a stopping criterion, not an input to the
