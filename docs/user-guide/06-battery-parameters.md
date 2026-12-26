@@ -48,10 +48,9 @@ defensible. Running the guide's sample day with the window opened from 0.20–0.
 | LCOS | EUR 262.14/MWh | EUR 241.85/MWh |
 
 An 8% improvement in incremental value for a parameter change costing nothing in the
-model — and costing warranty coverage and cycle life in reality. **The model has no cycle-life
-model.** Deep cycling has no consequence here beyond the degradation reserve you set
-yourself. Take the SOC window from the warranty document, not from what improves the
-answer.
+model — and costing warranty coverage and cycle life in reality. **The depth of a cycle has no
+consequence here**, beyond the degradation reserve you set yourself. Take the SOC window from
+the warranty document, not from what improves the answer.
 
 `initial_soc_fraction` and `terminal_soc_fraction` must both sit inside the window:
 
@@ -105,6 +104,38 @@ reserve is not changing *what the battery does* — the spread between charging 
 morning and discharging into the evening peak is wide enough to survive EUR 20/MWh — it is
 simply being subtracted from the value. On a scenario with thinner spreads the reserve
 would start suppressing cycles, and market value would move too.
+
+## The limit on cycles
+
+`max_equivalent_full_cycles_per_year` is the most work that the schedule may take from the
+battery. Without it the optimiser cycles whenever that pays, also more often than a warranty
+allows, and the revenue of those cycles is in the result. A run at more than one cycle a day on
+average then says so:
+
+```text
+warning: the battery works more than one equivalent full cycle a day on average, and
+nothing checks whether its warranty allows that. max_equivalent_full_cycles_per_year sets a
+limit for the schedule.
+```
+
+A cycle is DC energy equal to `energy_capacity_kwh`. If the warranty gives a throughput in MWh,
+divide it by the capacity in MWh and by the years it covers. If it counts cycles of the usable
+energy, multiply them by the width of the SOC window.
+
+The horizon gets its share of the year: a month of 31 days can use 31/365 of the limit. It can
+spend them on any of its days, so the limit takes the least valuable cycles away first. The
+monthly sample with grid charging on, an import limit of 5,000 kW, and a fee of 0:
+
+| Limit | Cycles in the month | Incremental operating value | NPV |
+| ---: | ---: | ---: | ---: |
+| none | 38.77 | EUR 16,588.51 | EUR -4,461,131 |
+| 365 a year | 31.00 | EUR 16,174.72 | EUR -4,498,508 |
+| 300 a year | 25.48 | EUR 15,410.57 | EUR -4,567,532 |
+| 200 a year | 16.99 | EUR 11,973.62 | EUR -4,877,986 |
+
+At 300 a year the battery does 34% less work and the month is worth 7% less. The parameter is
+in the [sensitivity](21-sensitivity.md) set, so one run gives the whole curve, and that is what
+to take to a negotiation about the warranty.
 
 ## Sizing: what "too small" and "too big" look like
 
@@ -163,8 +194,8 @@ own scenario file and compare those.
 `equivalent_full_cycles` is DC energy discharged divided by nominal DC capacity, over the
 modelled period — **not per year**. The sample day's 0.45 becomes 164.25 annualised cycles
 at a factor of 365, which is the number a warranty conversation needs. The model reports
-the period figure; the annualisation is yours to do, and the multi-year fade calculation
-does it internally.
+the period figure; the annualisation is yours to do. The limit above and the multi-year fade
+calculation do it internally.
 
 ## A specification checklist
 
@@ -173,4 +204,5 @@ does it internally.
 3. `terminal_soc_fraction` omitted.
 4. Efficiencies as two separate directional values — see [efficiencies](08-efficiencies.md).
 5. Degradation reserve set deliberately, even if to zero.
-6. Capacity and CAPEX varied together when sizing.
+6. The cycles a year that the warranty allows, in `max_equivalent_full_cycles_per_year`.
+7. Capacity and CAPEX varied together when sizing.

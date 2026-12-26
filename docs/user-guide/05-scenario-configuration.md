@@ -66,7 +66,8 @@ fields:
 ```
 
 Everything else defaults. Be aware that accepting the defaults asserts a 0.95/0.95
-efficiency pair, a 10–90% SOC window, a 50% start and end, and a zero degradation reserve.
+efficiency pair, a 10–90% SOC window, a 50% start and end, a zero degradation reserve, and
+no limit on the cycles.
 
 ## The grid block
 

@@ -76,6 +76,7 @@ noted.
 | `warning: the economic phase stopped at its time limit before it proved this schedule the best: ...` | 200 | A schedule was found, but not a proof | Raise `--time-limit`, or quote the gap with the figures |
 | `warning: the refinement phase ...` | 200 | The second solve ran out of time, or gave no usable schedule | The operating value stands; see [chapter 24](24-solver-status.md#a-phase-that-stops-early) before quoting cycles or LCOS |
 | `warning: the battery takes energy from the grid at the market price alone. ...` | 200 | Grid charging without an `import_fee_eur_per_mwh` | Give the fee, or `0` if there is none; see [chapter 15](15-grid-charging.md#what-a-fee-does) |
+| `warning: the battery works more than one equivalent full cycle a day on average, ...` | 200 | No limit on cycles in the scenario | Set `max_equivalent_full_cycles_per_year` from the warranty; see [chapter 6](06-battery-parameters.md#the-limit-on-cycles) |
 | `refusing to overwrite summary.json, dispatch.csv; pass --force to replace them` | — | Output directory already used | Use a new directory, or `--force` |
 | `the output needs a directory, and ... is a file` | — | `--output`, or a directory above it, is the name of a file | Choose another path |
 | `refusing to overwrite report.xlsx; pass --force to replace it` | — | Workbook exists | As above |

@@ -10,6 +10,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - a warning when a run buys energy and the scenario does not say what it costs besides its price. Grid charging looked better than it is, and nothing in the result said so. A fee of `0` states that there is none.
 
+- `max_equivalent_full_cycles_per_year` in the battery block: the most cycles that the schedule may take in a year, for example because of a warranty. The horizon gets its share of the year and spends it where it is worth most. It is a sensitivity parameter too. Without a limit, the results and the input hashes are those of 0.2.0.
+
+- a warning when the battery works more than one equivalent full cycle a day on average and the scenario sets no limit. The optimizer cycled as often as it paid, and the result counted the revenue of cycles that a warranty may not allow.
+
 - the version of NumPy, and the name and version of the BLAS that it was built with, in `summary.json`, `sensitivity.json`, the answer of the API, and the Excel workbook. A new wheel of NumPy can bring another BLAS, and nothing in a result said which one it came from.
 
 ### Changed

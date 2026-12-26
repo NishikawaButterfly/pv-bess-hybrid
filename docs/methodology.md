@@ -37,6 +37,15 @@ soc[t+1] = soc[t]
 
 SOC remains inside its operating window at every state. Initial and terminal SOC are fixed. Charge and discharge cannot coexist in an interval. Grid import and export cannot coexist in an interval. Combined PV and battery export never exceed the grid export limit.
 
+If the battery has a limit on its cycles, `max_equivalent_full_cycles_per_year`, the DC energy that leaves the storage in the whole horizon stays within the horizon's share of it:
+
+```text
+sum of battery_export[t] / discharge_efficiency * interval_hours
+    <= maximum cycles per year * horizon hours / 8760 * energy capacity
+```
+
+A month can use its part of the year's cycles, on whichever days are worth most, and the annualization factor has no say in it.
+
 ## Objective
 
 SciPy minimizes the negative of operating value:

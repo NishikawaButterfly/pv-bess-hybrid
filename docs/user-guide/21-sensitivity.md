@@ -31,6 +31,7 @@ Each parameter takes either `multipliers` (relative to the base value) or `value
 | `discharge_efficiency` | discharge efficiency | either |
 | `degradation_cost_eur_per_mwh_dc_discharged` | the degradation reserve | either |
 | `import_fee_eur_per_mwh` | what a MWh from the grid costs on top of its price | values, or multipliers if the scenario has a fee |
+| `max_equivalent_full_cycles_per_year` | the most cycles that the schedule may take in a year | values, or multipliers if the scenario has a limit |
 | `capex_eur` | project CAPEX, financial evaluation only | either |
 | `discount_rate_fraction` | the discount rate, financial evaluation only | either |
 
@@ -60,7 +61,7 @@ solved, and the message lists what is supported:
 error: unknown sensitivity parameter 'project_life_years'; supported parameters:
 capex_eur, charge_efficiency, degradation_cost_eur_per_mwh_dc_discharged,
 discharge_efficiency, discount_rate_fraction, energy_capacity_kwh, import_fee_eur_per_mwh,
-market_price_level, power_kw
+market_price_level, max_equivalent_full_cycles_per_year, power_kw
 ```
 
 ## Running it
