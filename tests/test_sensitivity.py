@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import numpy as np
+
 from pv_bess.cli import main
 from pv_bess.dispatch import DispatchOptimizationError, optimize_dispatch
 from pv_bess.finance import evaluate_financials, financial_precondition_errors
@@ -383,6 +385,10 @@ class SensitivityCommandLineTests(unittest.TestCase):
 
             payload = json.loads((output / "sensitivity.json").read_text(encoding="utf-8"))
             self.assertEqual(payload["warnings"], [])
+            blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]
+            self.assertEqual(payload["solver"]["numpy_version"], np.__version__)
+            self.assertEqual(payload["solver"]["numpy_blas_name"], blas["name"])
+            self.assertEqual(payload["solver"]["numpy_blas_version"], blas["version"])
             with (output / "sensitivity.csv").open(encoding="utf-8", newline="") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual(payload["run_count"], 11)
