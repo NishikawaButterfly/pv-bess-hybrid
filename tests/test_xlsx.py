@@ -180,6 +180,67 @@ class ExportXlsxCommandTests(unittest.TestCase):
             for attribute in ("title", "subject", "description", "keywords", "category"):
                 self.assertIn(getattr(properties, attribute), (None, ""))
 
+    def _changed_run(self, directory: str, **changes: Any) -> Path:
+        """Copy the run with other values in its summary."""
+
+        run_copy = Path(directory) / "run"
+        shutil.copytree(self.run_directory, run_copy)
+        summary = json.dumps({**self.summary, **changes})
+        (run_copy / "summary.json").write_text(summary, encoding="utf-8")
+        return run_copy
+
+    @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
+    def test_a_text_that_looks_like_a_formula_stays_a_text(self) -> None:
+        from openpyxl import load_workbook
+
+        texts = ('=HYPERLINK("https://example.com","open")', "=1+1", "+1", "-1", "@A1", "#REF!")
+        for text in texts:
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                financial = {**self.summary["financial_summary"], "warnings": [text]}
+                run_copy = self._changed_run(
+                    directory, scenario_name=text, limitations=[text], financial_summary=financial
+                )
+                dispatch = (run_copy / "dispatch.csv").read_text(encoding="utf-8")
+                first_time = dispatch.splitlines()[1].split(",")[2]
+                quoted = '"' + text.replace('"', '""') + '"'
+                (run_copy / "dispatch.csv").write_text(
+                    dispatch.replace(first_time, quoted, 1), encoding="utf-8"
+                )
+                target = Path(directory) / "report.xlsx"
+                self.assertEqual(self._export(run_copy, target), 0)
+
+                cells = [
+                    cell
+                    for sheet in load_workbook(target)
+                    for row in sheet.iter_rows()
+                    for cell in row
+                    if cell.value == text or cell.data_type in ("f", "e")
+                ]
+                self.assertEqual([cell.data_type for cell in cells], ["s"] * 4)
+                # With the prefix, the text also survives an edit of the cell in Excel.
+                prefixes = [cell.quotePrefix for cell in cells]
+                self.assertEqual(prefixes, [text[0] in "=+-@"] * 4)
+
+    @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
+    def test_a_run_that_cannot_be_read_is_refused_with_a_reason(self) -> None:
+        dispatch = (self.run_directory / "dispatch.csv").read_text(encoding="utf-8")
+        cases = (
+            ("summary.json", "[" * 100_000, "invalid summary JSON"),
+            ("summary.json", '{"a": ' + "9" * 5_000 + "}", "invalid summary JSON"),
+            ("dispatch.csv", dispatch + "9" * 200_000 + "\n", "invalid dispatch.csv: field larger"),
+        )
+        for name, content, message in cases:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as directory:
+                run_copy = self._changed_run(directory)
+                (run_copy / name).write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, message):
+                    self._export(run_copy, Path(directory) / "report.xlsx")
+
+        with tempfile.TemporaryDirectory() as directory:
+            run_copy = self._changed_run(directory, scenario_name="a bell \a")
+            with self.assertRaisesRegex(SystemExit, "a workbook cannot hold: 'a bell"):
+                self._export(run_copy, Path(directory) / "report.xlsx")
+
     @unittest.skipUnless(_OPENPYXL_AVAILABLE, _SKIP_REASON)
     def test_export_refuses_overwrite_without_force(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
