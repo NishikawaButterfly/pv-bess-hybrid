@@ -141,8 +141,8 @@ section,quantity,unit,base,larger,larger minus base
 run,scenario_name,,Synthetic 5 MW PV plus 5 MW / 20 MWh BESS,The same with 30 MWh,
 input,battery.energy_capacity_kwh,,20000.0,30000.0,
 input,financial.capex_eur,,5000000.0,7500000.0,
-result,incremental_operating_value_eur,EUR,764.5250000000001,1004.1874999999995,239.66249999999945
-result,npv_eur,EUR,-3818737.07961859,-5647639.277935305,-1828902.1983167147
+result,incremental_operating_value_eur,EUR,764.525,1004.1875,239.6625
+result,npv_eur,EUR,-3818737.079619,-5647639.277935,-1828902.198316
 result,simple_payback_years,years,,,
 ```
 

@@ -78,7 +78,7 @@ NPV  = -1,000 + 990.00 + 950.40 + 910.80 + 871.20 = EUR 2,722.40
 LCOS = (1,000 + 10 x 3.76) / (10 x 3.76) = 1,037.60 / 37.60 = EUR 27.5957/MWh
 ```
 
-Run, the model returns `npv_eur: 2722.4`, `lcos_eur_per_mwh: 27.595744680851055`,
+Run, the model returns `npv_eur: 2722.4`, `lcos_eur_per_mwh: 27.595745`,
 `capacity_fraction_by_year: [1.0, 0.96, 0.92, 0.88]`, and
 `annualized_equivalent_full_cycles: 5.0`. The same scenario with fade removed returns
 `npv_eur: 2960.0` and `lcos_eur_per_mwh: 26.0`.

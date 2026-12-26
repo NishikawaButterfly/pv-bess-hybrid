@@ -1,7 +1,7 @@
 # 17. Internal rate of return
 
 IRR is the discount rate at which the incremental cash flows have zero NPV, reported as a
-fraction per year. `irr_fraction: -0.11248640232702162` means -11.25% per year.
+fraction per year. `irr_fraction: -0.112486` means -11.25% per year.
 
 ## The convention
 

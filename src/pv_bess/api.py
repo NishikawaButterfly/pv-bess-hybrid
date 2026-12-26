@@ -24,9 +24,10 @@ from pv_bess.io import (
     _MAX_TIME_SERIES_BYTES,
     ScenarioFileError,
     parse_scenario,
+    published_interval,
     write_results,
 )
-from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION, IntervalDispatch
+from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION
 
 _READ_CHUNK_BYTES = 65_536
 
@@ -108,29 +109,6 @@ def _scenario_error_status_code(error: ScenarioFileError) -> int:
     return 400
 
 
-def _interval_payload(item: IntervalDispatch) -> dict[str, Any]:
-    """One interval in dispatch.csv column order, without the per-row hashes."""
-
-    return {
-        "timestamp": item.timestamp.isoformat(),
-        "interval_hours": item.interval_hours,
-        "pv_power_kw": item.pv_power_kw,
-        "market_price_eur_per_mwh": item.market_price_eur_per_mwh,
-        "pv_export_kw": item.pv_export_kw,
-        "pv_charge_kw": item.pv_charge_kw,
-        "grid_charge_kw": item.grid_charge_kw,
-        "battery_export_kw": item.battery_export_kw,
-        "grid_export_kw": item.grid_export_kw,
-        "curtailed_pv_kw": item.curtailed_pv_kw,
-        "soc_start_kwh": item.soc_start_kwh,
-        "soc_end_kwh": item.soc_end_kwh,
-        "market_value_eur": item.market_value_eur,
-        "import_fee_eur": item.import_fee_eur,
-        "degradation_cost_eur": item.degradation_cost_eur,
-        "net_operating_value_eur": item.net_operating_value_eur,
-    }
-
-
 def _run_uploaded_scenario(
     scenario_bytes: bytes, time_series_bytes: bytes, max_intervals: int
 ) -> dict[str, Any]:
@@ -157,7 +135,7 @@ def _run_uploaded_scenario(
     with tempfile.TemporaryDirectory() as results_directory:
         summary_path, _ = write_results(results_directory, dispatch, financial)
         payload: dict[str, Any] = json.loads(summary_path.read_text(encoding="utf-8"))
-    payload["dispatch_intervals"] = [_interval_payload(item) for item in dispatch.intervals]
+    payload["dispatch_intervals"] = [published_interval(item) for item in dispatch.intervals]
     return payload
 
 

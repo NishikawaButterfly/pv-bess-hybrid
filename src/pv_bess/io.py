@@ -26,6 +26,7 @@ from pv_bess.models import (
     FinancialAssumptions,
     FinancialResult,
     GridConfig,
+    IntervalDispatch,
     IntervalInput,
     Scenario,
 )
@@ -601,13 +602,28 @@ def _publish_text_pair(
                 discard(target, temporary_path)
 
 
-DISPATCH_CSV_COLUMNS = (
-    "dispatch_input_sha256",
-    "analysis_input_sha256",
-    "timestamp",
-    "interval_hours",
-    "pv_power_kw",
-    "market_price_eur_per_mwh",
+# A millionth of a kW, a kWh, a MWh, or a euro.
+_PUBLISHED_DECIMALS = 6
+
+
+def published_figures(value: Any) -> Any:
+    """Round the figures of a result; texts, whole numbers, and nulls stay as they are.
+
+    A solve leaves digits such as the last ones of 4000.0000000000055, and zeros with a sign.
+    They mean nothing, and another computer can have others.
+    """
+
+    if isinstance(value, float):
+        return round(value, _PUBLISHED_DECIMALS) + 0.0
+    if isinstance(value, dict):
+        return {key: published_figures(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [published_figures(item) for item in value]
+    return value
+
+
+_INPUT_COLUMNS = ("interval_hours", "pv_power_kw", "market_price_eur_per_mwh")
+_RESULT_COLUMNS = (
     "pv_export_kw",
     "pv_charge_kw",
     "grid_charge_kw",
@@ -621,6 +637,26 @@ DISPATCH_CSV_COLUMNS = (
     "degradation_cost_eur",
     "net_operating_value_eur",
 )
+DISPATCH_CSV_COLUMNS = (
+    "dispatch_input_sha256",
+    "analysis_input_sha256",
+    "timestamp",
+    *_INPUT_COLUMNS,
+    *_RESULT_COLUMNS,
+)
+
+
+def published_interval(item: IntervalDispatch) -> dict[str, Any]:
+    """One interval in the column order of dispatch.csv, without the hashes.
+
+    The inputs keep every digit that they came with.
+    """
+
+    return {
+        "timestamp": item.timestamp.isoformat(),
+        **{name: getattr(item, name) for name in _INPUT_COLUMNS},
+        **{name: published_figures(getattr(item, name)) for name in _RESULT_COLUMNS},
+    }
 
 
 def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -> str:
@@ -638,22 +674,7 @@ def _render_dispatch_csv(dispatch: DispatchResult, analysis_input_sha256: str) -
                 {
                     "dispatch_input_sha256": dispatch.input_sha256,
                     "analysis_input_sha256": analysis_input_sha256,
-                    "timestamp": item.timestamp.isoformat(),
-                    "interval_hours": item.interval_hours,
-                    "pv_power_kw": item.pv_power_kw,
-                    "market_price_eur_per_mwh": item.market_price_eur_per_mwh,
-                    "pv_export_kw": item.pv_export_kw,
-                    "pv_charge_kw": item.pv_charge_kw,
-                    "grid_charge_kw": item.grid_charge_kw,
-                    "battery_export_kw": item.battery_export_kw,
-                    "grid_export_kw": item.grid_export_kw,
-                    "curtailed_pv_kw": item.curtailed_pv_kw,
-                    "soc_start_kwh": item.soc_start_kwh,
-                    "soc_end_kwh": item.soc_end_kwh,
-                    "market_value_eur": item.market_value_eur,
-                    "import_fee_eur": item.import_fee_eur,
-                    "degradation_cost_eur": item.degradation_cost_eur,
-                    "net_operating_value_eur": item.net_operating_value_eur,
+                    **published_interval(item),
                 }
             )
         buffer.seek(0)
@@ -709,9 +730,18 @@ def write_results(
     output.mkdir(parents=True, exist_ok=True)
     financial_summary = asdict(financial)
     inputs = financial_summary.pop("inputs")
-    if financial.capacity_fade is None:
+    financial_summary = published_figures(financial_summary)
+    fade = financial.capacity_fade
+    if fade is None:
         # Without fade the summary keeps the schema of earlier releases exactly.
         del financial_summary["capacity_fade"]
+    else:
+        # These three are inputs, so they keep every digit.
+        financial_summary["capacity_fade"].update(
+            calendar_fade_fraction_per_year=fade.calendar_fade_fraction_per_year,
+            cycling_fade_fraction_per_efc=fade.cycling_fade_fraction_per_efc,
+            minimum_capacity_fraction=fade.minimum_capacity_fraction,
+        )
     payload = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "scenario_name": dispatch.scenario_name,
@@ -740,7 +770,7 @@ def write_results(
             "market_price": "EUR/MWh",
             "currency": "EUR",
         },
-        "dispatch_summary": asdict(dispatch.summary),
+        "dispatch_summary": published_figures(asdict(dispatch.summary)),
         "financial_summary": financial_summary,
         "limitations": [
             "Results are scenario calculations, not a forecast or engineering certification.",
@@ -788,7 +818,8 @@ def write_sensitivity_results(
     }
 
     def table_row(run: SensitivityRun) -> dict[str, Any]:
-        row = asdict(run)
+        # The value of the parameter is an input, so it keeps every digit.
+        row = {**published_figures(asdict(run)), "value": run.value}
         if schedule_files:
             row["schedule_file"] = schedule_files[run.analysis_input_sha256]
         return row

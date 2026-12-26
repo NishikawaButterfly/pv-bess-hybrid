@@ -44,18 +44,18 @@ Running the repository sample through the page produced:
 
 | Card | Displayed | Underlying value |
 | --- | --- | ---: |
-| NPV | `-3,818,737 EUR` | -3,818,737.07961859 |
-| IRR | `-11.25%` | -0.11248640232702162 |
+| NPV | `-3,818,737 EUR` | -3,818,737.079619 |
+| IRR | `-11.25%` | -0.112486 |
 | Simple payback | `Not reached` | `null` |
 | Discounted payback | `Not reached` | `null` |
-| LCOS | `265.97 EUR/MWh` | 265.9735362230494 |
+| LCOS | `265.97 EUR/MWh` | 265.973536 |
 | Curtailment reduction | `100%` | 1.0 |
 | Equivalent full cycles | `0.45 cycles` | 0.45 |
 | End-of-life capacity | hidden | no fade configured |
 
-The cards are rounded for display; the API response behind them carries full precision.
+The cards are rounded for display; the API response behind them has six decimals.
 **Never transcribe a figure from the page into a report** — take it from the JSON or from
-`summary.json`. The NPV card alone drops eight significant figures.
+`summary.json`.
 
 Two label choices are worth knowing. A `null` IRR displays as `Not defined`, and a `null`
 payback as `Not reached` — both are real outcomes with specific meanings, covered in

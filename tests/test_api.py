@@ -84,8 +84,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(payload["solver"]["phases"]["refinement"]["status"], "optimal")
         self.assertAlmostEqual(payload["dispatch_summary"]["pv_energy_mwh"], 40.2)
         self.assertAlmostEqual(payload["dispatch_summary"]["equivalent_full_cycles"], 0.45)
-        self.assertAlmostEqual(payload["financial_summary"]["npv_eur"], -3_818_737.07961859)
-        self.assertAlmostEqual(payload["financial_summary"]["lcos_eur_per_mwh"], 265.9735362230494)
+        self.assertEqual(payload["financial_summary"]["npv_eur"], -3_818_737.079619)
+        self.assertEqual(payload["financial_summary"]["lcos_eur_per_mwh"], 265.973536)
         self.assertEqual(payload["financial_summary"]["warnings"], [])
 
     def test_percentage_like_discount_rate_warning_reaches_the_api(self) -> None:

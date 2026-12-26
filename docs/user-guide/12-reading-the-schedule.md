@@ -118,25 +118,19 @@ terminal target. Then the battery sits out 21:00 at EUR 90/MWh — a price it so
 happily an hour before. Nothing is wrong: everything above the terminal SOC is gone, and
 the terminal constraint forbids selling the opening inventory.
 
-## Two formatting artifacts
+## Six decimals
 
-Both are cosmetic, and both surprise people reading a CSV closely.
+The figures of a result are rounded to six decimals in every file and in the answer of the API:
+a millionth of a kW, a kWh, a MWh, or a euro. What comes after that belongs to the arithmetic of
+the solver and can differ from one computer to another. The inputs that the files repeat keep
+every digit that they came with.
 
-**Negative zero.** In a scenario with negative prices, an interval that exports nothing
-records `-0.0` rather than `0.0`, because the value calculation multiplies a zero flow by
-a negative price:
+Versions up to 0.2.0 published all the digits. A battery holding steady could read
+`4000.0000000000055`, and a zero flow at a negative price was worth `-0.0`. Neither meant
+anything.
 
-```text
-...,2026-06-15T08:00:00+00:00,1.0,1800.0,-20.0,0.0,0.0,0.0,0.0,0.0,1800.0,...,-0.0,0.0,-0.0
-```
-
-Seven such rows appeared in one 24-hour run. It sums correctly and parses as zero
-everywhere; it just reads oddly.
-
-**Floating-point residue in SOC.** A battery holding steady may record
-`4000.0000000000055` rather than `4000.0`. Flows are snapped to zero within 1e-6 kW, but
-SOC values are not rounded, and the published energy-balance tolerance is 1e-4 kWh. Do not
-mistake a 5e-12 kWh wobble for battery activity.
+The model checks the energy balance of each interval to 1e-4 kWh, so a smaller change of the
+SOC is not battery activity either.
 
 ## Reading a schedule quickly
 
