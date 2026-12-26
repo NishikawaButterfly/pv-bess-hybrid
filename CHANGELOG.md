@@ -14,6 +14,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - the message about a battery that falls below its `minimum_capacity_fraction` says when it counts calendar fade alone. With cycling fade as well, the year it names is the latest one, and shortening the project to the year before could end in a second refusal, after the solve.
 
+- a command that cannot write its results says so in one `error:` line that names the file, for example because it is open in another program. It ended in the traceback of Python. On Windows the message says when the path is too long. The earlier results stay as they were.
+
+- replacing earlier results with `--force` left hidden copies of them in the output directory where a file was read-only, or where the path was the longest that Windows takes. They are removed. If one cannot be, a `warning:` line names it.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
