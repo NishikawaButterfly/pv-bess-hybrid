@@ -387,13 +387,17 @@ class WebDirectoryOverrideTests(unittest.TestCase):
         with unittest.mock.patch.dict("os.environ", {"PV_BESS_WEB_DIR": "/somewhere/else"}):
             self.assertEqual(api_module._resolve_web_directory(), Path("/somewhere/else"))
 
-    def test_source_layout_is_the_default(self) -> None:
+    def test_the_page_is_part_of_the_package(self) -> None:
         import pv_bess.api as api_module
 
         with unittest.mock.patch.dict("os.environ", clear=False):
             os.environ.pop("PV_BESS_WEB_DIR", None)
             resolved = api_module._resolve_web_directory()
-        self.assertTrue(str(resolved).endswith("web"))
+        self.assertEqual(resolved, Path(api_module.__file__).resolve().parent / "web")
+        self.assertEqual(
+            {path.name for path in resolved.iterdir()},
+            {"app.js", "favicon.svg", "index.html", "styles.css"},
+        )
 
 
 @unittest.skipUnless(_API_STACK_AVAILABLE, "the optional API dependencies are not installed")
