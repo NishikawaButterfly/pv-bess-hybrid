@@ -111,7 +111,7 @@ noted.
 | "The files selected above have changed since this run." | Another file was chosen after the run | Run the dispatch again for the figures of the new selection |
 | `The dispatch request timed out after 180 seconds.` | Client-side timeout | Use the CLI for long scenarios; the solve continues server-side |
 | Table stops at 1,000 rows | Deliberate truncation | Use `dispatch.csv` |
-| No way to save the result | No export exists | Use the CLI, or save the API response |
+| A downloaded file is called `summary (1).json` | The browser found a file of that name | Give each run a folder of its own, and the files their names back |
 
 ## When nothing above fits
 
