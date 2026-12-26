@@ -24,10 +24,10 @@ belong together and both carry both provenance hashes.
 | `limitations` | Three sentences that should travel with any quoted figure |
 
 `financial_summary.warnings` is always present and usually empty. When it is not, it names
-an assumption that validated but is probably mistyped, a cost that nobody has declared, or a
-solver phase that [stopped before its proof](24-solver-status.md), and the Excel export
-renders it as a `Warnings` section on the Summary sheet. Treat a non-empty array as something
-to resolve before the figures leave your desk.
+an assumption that validated but is probably mistyped, a cost or a limit that nobody has
+declared, or a solver phase that [stopped before its proof](24-solver-status.md), and the
+Excel export renders it as a `Warnings` section on the Summary sheet. Treat a non-empty array
+as something to resolve before the figures leave your desk.
 
 `dispatch.csv` carries the 16 per-interval columns described in
 [chapter 12](12-reading-the-schedule.md), prefixed by the two hashes on every row.

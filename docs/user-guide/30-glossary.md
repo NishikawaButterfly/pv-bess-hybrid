@@ -40,7 +40,7 @@ per DC MWh discharged, applied inside the dispatch objective. Not a physical mod
 
 **Equivalent full cycles (EFC)** — DC energy discharged divided by nominal DC capacity, over
 the **modelled period**, not per year. Multiply by the annualization factor for an annual
-figure.
+figure. `max_equivalent_full_cycles_per_year` limits them.
 
 **Horizon** — The modelled period, from the first interval start to the end of the last.
 

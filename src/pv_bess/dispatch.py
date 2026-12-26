@@ -160,9 +160,11 @@ def _build_problem(
         integrality[offset : offset + count] = 1
 
     rows_per_interval = 6
-    matrix = lil_matrix((rows_per_interval * count, index.variable_count), dtype=float)
-    constraint_lower = np.full(rows_per_interval * count, -inf, dtype=float)
-    constraint_upper = np.full(rows_per_interval * count, inf, dtype=float)
+    discharge_limit_kwh = battery.discharge_limit_kwh(count * hours)
+    row_count = rows_per_interval * count + (discharge_limit_kwh is not None)
+    matrix = lil_matrix((row_count, index.variable_count), dtype=float)
+    constraint_lower = np.full(row_count, -inf, dtype=float)
+    constraint_upper = np.full(row_count, inf, dtype=float)
 
     for interval, item in enumerate(scenario.intervals):
         row = rows_per_interval * interval
@@ -205,6 +207,14 @@ def _build_problem(
         )
         constraint_lower[row + 5] = 0
         constraint_upper[row + 5] = 0
+
+    if discharge_limit_kwh is not None:
+        # DC energy that leaves the storage in the whole horizon.
+        for interval in range(count):
+            matrix[-1, index.at(index.battery_export, interval)] = (
+                hours / battery.discharge_efficiency
+            )
+        constraint_upper[-1] = discharge_limit_kwh
 
     return (
         objective,
@@ -372,6 +382,14 @@ def _validate_solution(scenario: Scenario, intervals: tuple[IntervalDispatch, ..
     )
     if abs(global_residual_kwh) > scaled_tolerance_kwh:
         raise DispatchOptimizationError("optimized dispatch fails global energy conservation")
+
+    discharge_limit_kwh = battery.discharge_limit_kwh(len(intervals) * hours)
+    if discharge_limit_kwh is not None:
+        discharged_kwh = sum(
+            item.battery_export_kw * hours / battery.discharge_efficiency for item in intervals
+        )
+        if discharged_kwh > discharge_limit_kwh + scaled_tolerance_kwh:
+            raise DispatchOptimizationError("optimized dispatch takes more cycles than the limit")
 
 
 def _has_schedule(solution: Any) -> bool:

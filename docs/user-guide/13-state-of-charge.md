@@ -129,8 +129,9 @@ opportunity (pinned at the ceiling) or the opportunity is too small for the batt
 near the floor). Both are sizing signals.
 
 **SOC cycles several times a day.** Multiple price peaks, and worth checking your
-`equivalent_full_cycles` against the warranty — the model has no cycle-life limit and will
-happily cycle far more often than a real warranty permits.
+`equivalent_full_cycles` against the warranty — without a
+[limit on cycles](06-battery-parameters.md#the-limit-on-cycles) the model will happily cycle far
+more often than a real warranty permits.
 
 **SOC changes by tiny amounts.** Values like `4000.0000000000055` are floating-point
 residue, not activity. The published SOC tolerance is 1e-4 kWh.

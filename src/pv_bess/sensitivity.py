@@ -27,6 +27,7 @@ SUPPORTED_PARAMETERS = (
     "energy_capacity_kwh",
     "import_fee_eur_per_mwh",
     "market_price_level",
+    "max_equivalent_full_cycles_per_year",
     "power_kw",
 )
 # Financial parameters never enter the MILP, so their variants share the base
@@ -294,6 +295,17 @@ def apply_variant(scenario: Scenario, variant: SensitivityVariant) -> Scenario:
                 battery,
                 max_charge_power_kw=_resolved(battery.max_charge_power_kw, variant),
                 max_discharge_power_kw=_resolved(battery.max_discharge_power_kw, variant),
+            )
+        elif variant.parameter == "max_equivalent_full_cycles_per_year":
+            limit = battery.max_equivalent_full_cycles_per_year
+            if variant.mode == "multiplier" and limit is None:
+                raise SensitivitySpecError(
+                    "max_equivalent_full_cycles_per_year multipliers need a limit in the "
+                    "scenario; give values instead"
+                )
+            battery = replace(
+                battery,
+                max_equivalent_full_cycles_per_year=_resolved(limit or 0.0, variant),
             )
         elif variant.parameter == "charge_efficiency":
             battery = replace(

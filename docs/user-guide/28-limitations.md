@@ -17,7 +17,7 @@ important thing to carry away.
 | No battery replacement or augmentation | **Overstates** NPV |
 | No availability or outage derating | **Overstates** value |
 | No losses outside the battery efficiencies | **Overstates** delivered energy |
-| No cycle-life limit | **Permits** schedules a warranty would not |
+| No limit on cycles unless you give one | **Permits** schedules a warranty would not |
 | Fade applied by scaling, not re-optimising | Slightly **understates** late-year value |
 | No curtailment compensation | **Overstates** battery curtailment benefit |
 | Terminal SOC equals initial SOC | **Understates** value on a short horizon |
@@ -104,7 +104,7 @@ The result then says how far from the best schedule it can be
 | --- | --- | --- |
 | One import fee for all hours | Use the fee of the hours in which the battery buys; run the highest and the lowest one as bounds | The schedule cannot move to the cheaper hours |
 | No forecast error | Apply an explicit external haircut | Unquantified by the model |
-| No cycle-life limit | Check annualised EFC against the warranty by hand | Nothing enforces it |
+| Of a warranty, only the cycles a year | Set `max_equivalent_full_cycles_per_year`; check temperature, depth of discharge, and rest times by hand | Nothing enforces the others |
 | No replacement CAPEX | Shorten `project_life_years` to the pre-replacement period | Ignores post-replacement value |
 | No sensitivity on OPEX, project life, annualization, or fades | Edit scenario files and run each; `capex_eur` and `discount_rate_fraction` are scannable | Manual, no combined table |
 | No seasonality in a short period | Model several periods separately | No single annual figure |

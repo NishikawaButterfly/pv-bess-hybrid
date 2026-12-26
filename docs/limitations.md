@@ -6,6 +6,7 @@
 - Power is treated as constant within each interval.
 - Network, inverter, transformer, auxiliary, and availability losses are absent except for directional battery efficiencies.
 - No ramp rate, reserve, minimum dwell time, temperature dependence, or capacity replacement is modeled. Calendar and cycling capacity fade exist in the financial layer only; the dispatch schedule never sees them.
+- Of the conditions of a battery warranty, only the number of cycles a year can be set. Temperature, depth of discharge, rest times, and the state of charge at rest are not checked.
 - Grid import is used only for battery charging; local load is not modeled.
 - Buy and sell prices use the same input series. Energy from the grid can pay a fee on top of it, which is one number for the whole horizon: a tariff that depends on the hour, a charge for the capacity of the connection, and a fee on exports are absent. So are imbalance, taxes on the result, and market access constraints.
 

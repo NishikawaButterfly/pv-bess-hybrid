@@ -7,6 +7,7 @@ from itertools import pairwise
 from math import isfinite
 
 from pv_bess.models import (
+    HOURS_PER_YEAR,
     CapacityFadeSummary,
     DispatchResult,
     FinancialAssumptions,
@@ -34,7 +35,6 @@ PERCENTAGE_LIKE_RATE_THRESHOLD = 1.0
 # 100% operating-cost escalation is not, so the two are judged separately.
 PERCENTAGE_LIKE_OPEX_ESCALATION_THRESHOLD = 0.25
 
-HOURS_PER_YEAR = 8_760
 ANNUALIZATION_TOLERANCE = 0.1
 
 
@@ -112,6 +112,26 @@ def import_fee_warnings(scenario: Scenario, dispatch: DispatchResult) -> tuple[s
         "the battery takes energy from the grid at the market price alone. "
         "import_fee_eur_per_mwh adds what else a MWh costs, such as network charges, taxes, "
         "and the margin of a supplier; 0 says that it costs nothing else.",
+    )
+
+
+def cycling_warnings(scenario: Scenario, dispatch: DispatchResult) -> tuple[str, ...]:
+    """Warn when the battery works more than a cycle a day and nobody has set a limit.
+
+    A horizon shorter than a day counts as one. As with the fee, the text has no figure of
+    the run.
+    """
+
+    days = max(1.0, len(scenario.intervals) * scenario.interval_hours / 24)
+    if (
+        scenario.battery.max_equivalent_full_cycles_per_year is not None
+        or dispatch.summary.equivalent_full_cycles <= days * (1 + 1e-9)
+    ):
+        return ()
+    return (
+        "the battery works more than one equivalent full cycle a day on average, and nothing "
+        "checks whether its warranty allows that. "
+        "max_equivalent_full_cycles_per_year sets a limit for the schedule.",
     )
 
 
@@ -393,5 +413,6 @@ def evaluate_financials(
             *assumption_warnings(assumptions),
             *annualization_warnings(scenario, assumptions),
             *import_fee_warnings(scenario, dispatch),
+            *cycling_warnings(scenario, dispatch),
         ),
     )

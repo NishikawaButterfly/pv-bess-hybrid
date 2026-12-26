@@ -177,8 +177,8 @@ class LinearProofTests(unittest.TestCase):
 
     def test_random_plants_get_what_integer_solves_alone_give(self) -> None:
         random = Random(2026)
-        needed_integers = 0
-        for number in range(60):
+        needed_integers = at_the_limit = 0
+        for number in range(80):
             count = random.choice([4, 8, 12])
             lowest, highest = random.choice([(10, 150), (-60, 90), (-500, 60), (0, 1)])
             plain = make_scenario(
@@ -195,6 +195,7 @@ class LinearProofTests(unittest.TestCase):
                     charge_efficiency=random.choice([0.8, 0.9, 1.0]),
                     discharge_efficiency=random.choice([0.8, 0.9, 1.0]),
                     degradation_cost_eur_per_mwh_dc_discharged=random.choice([0.0, 5.0, 20.0]),
+                    max_equivalent_full_cycles_per_year=random.choice([None, None, 500.0, 2_000.0]),
                 ),
                 grid=GridConfig(
                     export_limit_kw=limit_kw,
@@ -228,8 +229,13 @@ class LinearProofTests(unittest.TestCase):
                     expected.refinement_phase.objective_value,
                     places=4,
                 )
+                limit_kwh = scenario.battery.discharge_limit_kwh(count * scenario.interval_hours)
+                if limit_kwh is not None:
+                    cycles = limit_kwh / scenario.battery.energy_capacity_kwh
+                    at_the_limit += result.summary.equivalent_full_cycles > cycles - 1e-6
         self.assertGreater(needed_integers, 5)
-        self.assertLess(needed_integers, 30)
+        self.assertLess(needed_integers, 40)
+        self.assertGreater(at_the_limit, 10)
 
     def test_buying_and_selling_at_once_is_rewritten_as_charging_from_the_pv(self) -> None:
         # The hour at EUR 100 is worth a full charge at EUR 50, from the PV or the grid.

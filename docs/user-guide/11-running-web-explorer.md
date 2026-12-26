@@ -34,8 +34,8 @@ uploaded is the one you meant:
 
 When the result carries warnings, the status panel turns amber and a **Warnings** panel lists
 them between this header and the cards. They are the ones that the CLI prints: an assumption
-that was probably mistyped, a cost that nobody has declared, or a solver phase that
-[stopped early](24-solver-status.md).
+that was probably mistyped, a cost or a limit that nobody has declared, or a solver phase
+that [stopped early](24-solver-status.md).
 
 ## The metric cards
 

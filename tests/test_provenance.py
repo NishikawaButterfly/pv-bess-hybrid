@@ -38,6 +38,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "charge_efficiency": 0.9,
         "discharge_efficiency": 0.9,
         "degradation_cost_eur_per_mwh_dc_discharged": 11.0,
+        "max_equivalent_full_cycles_per_year": 300.0,
         "calendar_fade_fraction_per_year": 0.01,
         "cycling_fade_fraction_per_efc": 0.0001,
         "minimum_capacity_fraction": 0.2,
@@ -135,6 +136,27 @@ class InputHashTests(unittest.TestCase):
                     self.assertEqual(
                         scenario_sha256(scenario) != self.dispatch_hash, dispatch_input
                     )
+
+    def test_every_input_is_read_from_the_scenario_file(self) -> None:
+        given = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        for block, others in OTHER_VALUES.items():
+            given[block].update(others)
+        with tempfile.TemporaryDirectory() as directory:
+            series = SAMPLE.with_name(given["time_series_csv"])
+            (Path(directory) / series.name).write_bytes(series.read_bytes())
+            path = Path(directory) / "scenario.json"
+            path.write_text(json.dumps(given), encoding="utf-8")
+            scenario, assumptions = load_scenario(path)
+        read = {
+            "dataset": scenario.dataset,
+            "battery": scenario.battery,
+            "grid": scenario.grid,
+            "financial": assumptions,
+        }
+        for block, others in OTHER_VALUES.items():
+            for name, value in others.items():
+                with self.subTest(block=block, name=name):
+                    self.assertEqual(getattr(read[block], name), value)
 
     def test_every_value_of_the_series_is_in_the_hashes(self) -> None:
         first, *rest = self.scenario.intervals

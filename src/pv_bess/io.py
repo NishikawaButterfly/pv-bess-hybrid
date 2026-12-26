@@ -70,6 +70,7 @@ _BATTERY_KEYS = {
     "calendar_fade_fraction_per_year",
     "cycling_fade_fraction_per_efc",
     "minimum_capacity_fraction",
+    "max_equivalent_full_cycles_per_year",
 }
 _GRID_KEYS = {
     "export_limit_kw",
@@ -348,6 +349,9 @@ def _parse_scenario(
                 battery_data, "cycling_fade_fraction_per_efc", 0.0
             ),
             minimum_capacity_fraction=_number(battery_data, "minimum_capacity_fraction", 0.0),
+            max_equivalent_full_cycles_per_year=_optional_number(
+                battery_data, "max_equivalent_full_cycles_per_year"
+            ),
         )
         grid = GridConfig(
             export_limit_kw=_number(grid_data, "export_limit_kw"),
