@@ -27,6 +27,7 @@ updates:
           - httpx
           - mypy
           - pip-audit
+          - playwright
           - ruff
           - twine
       api-server:
