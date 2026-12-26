@@ -181,8 +181,9 @@ directories only. The CSV of either opens in a spreadsheet.
 the workbook is made from them with `export-xlsx`. See
 [chapter 11](11-running-web-explorer.md#downloading-a-run).
 
-**No charts anywhere durable.** The explorer draws SVG charts on screen; the workbook
-deliberately contains none. Any figure for a report is drawn by you from `dispatch.csv`.
+**No chart files.** The explorer draws its charts on screen and
+[prints them](11-running-web-explorer.md#theme-and-print) with the rest of a run; the workbook
+deliberately contains none. Any other figure for a report is drawn by you from `dispatch.csv`.
 
 ## A workable filing habit
 
