@@ -13,8 +13,8 @@ from pv_bess.provenance import analysis_sha256, scenario_sha256
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 _FIXTURE_DIRECTORY = _REPOSITORY_ROOT / "sample-data" / "monthly"
-_DISPATCH_SHA256 = "45d62c07d58c8f381138cc54da10605c4a2fd5d75e38b84ef15ee45801964958"
-_ANALYSIS_SHA256 = "a9b25aaec1e112250cd3bf2b3dc024fa27e4f6e8e69fe6ea01a6306b8a26e884"
+_DISPATCH_SHA256 = "a22b0bd8c8d534a076436f74756ebb6f64770211fab7498571563780308e286f"
+_ANALYSIS_SHA256 = "3b1b8510f8fcc219aff605b29239a74a6b7d67865c166f1b3ddd4d307d3e0ea5"
 
 
 def _load_generator() -> ModuleType:
