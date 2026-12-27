@@ -15,6 +15,8 @@ import tempfile
 import threading
 import time
 import unittest
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta, timezone
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
@@ -66,6 +68,12 @@ def changed(scenario: dict[str, Any], block: str, **values: Any) -> dict[str, An
     content = json.loads(scenario["buffer"])
     content[block].update(values)
     return upload("scenario.json", json.dumps(content).encode())
+
+
+def answer_with(answer: dict[str, Any]) -> Callable[[Route], None]:
+    """What gives this answer to a request of the page, in place of the API."""
+
+    return lambda route: route.fulfill(json=answer)
 
 
 @unittest.skipUnless(_AVAILABLE, "the optional browser dependencies are not installed")
@@ -431,6 +439,103 @@ class ExplorerTests(unittest.TestCase):
         expect(note).to_be_hidden()
         expect(page.locator("#value-price-low")).to_be_hidden()
 
+    def test_each_chart_states_its_range(self) -> None:
+        for time_series, scenario, averaged in (
+            (self.hourly, self.scenario, False),
+            (self.month, self.month_scenario, True),
+        ):
+            page = self.open_page()
+            answer = self.ask_api(page, time_series, scenario)
+            rows = answer["dispatch_intervals"]
+            # A charge that lasts a moment, which an average does not show.
+            rows[13]["soc_end_kwh"] = rows[14]["soc_start_kwh"] = 1
+            page.route(DISPATCH, answer_with(answer))
+            self.run_files(page, time_series, scenario)
+            expect(page.locator("#status-title")).to_have_text(COMPLETE)
+            expect(page.locator("#averages-note")).to_be_visible(visible=averaged)
+            prices = [row["market_price_eur_per_mwh"] for row in rows]
+            charge = [row[f"soc_{end}_kwh"] for row in rows for end in ("start", "end")]
+            words = {
+                "price": f"from {min(prices):,g} to {max(prices):,g} EUR/MWh.",
+                "charge": f"from {min(charge):,.0f} to {max(charge):,.0f} kWh.",
+            }
+            if not averaged:
+                delivered = ("pv_export_kw", "battery_export_kw", "curtailed_pv_kw")
+                stored = ("pv_charge_kw", "grid_charge_kw")
+                above, below = (
+                    max(sum(row[name] for name in names) for row in rows)
+                    for names in (delivered, stored)
+                )
+                words["power"] = (
+                    f"up to {above:,.0f} kW above zero, to the grid or curtailed, "
+                    f"and up to {below:,.0f} kW below zero, into the battery."
+                )
+            for chart, text in words.items():
+                with self.subTest(chart, averaged=averaged):
+                    name = page.locator(f"#chart-{chart}").get_attribute("aria-label") or ""
+                    self.assertTrue(name.endswith(text), f"{name!r} does not end with {text!r}")
+
+    def test_the_power_chart_is_drawn_to_its_numbers(self) -> None:
+        # The most that this plant produces is what it may export, and the top of the chart.
+        header, *rows = self.hourly["buffer"].decode().splitlines()
+        cells = [row.split(",") for row in rows]
+        most = max(float(power) for _, power, _ in cells)
+        limit = 4_000
+        power = [float(produced) * limit / most for _, produced, _ in cells]
+        lines = [
+            f"{moment},{kw},{price}" for (moment, _, price), kw in zip(cells, power, strict=True)
+        ]
+        time_series = upload("small.csv", "\n".join([header, *lines]).encode())
+        page = self.page_with_a_result(
+            time_series, changed(self.scenario, "grid", export_limit_kw=limit)
+        )
+
+        chart = page.locator("#chart-power")
+        drawn = chart.locator(".chart-line.mark-pv").get_attribute("d") or ""
+        ends = [
+            float(chart.locator(f".chart-{line}").get_attribute("y1") or 0)
+            for line in ("zero", "limit")
+        ]
+        zero, top = ends
+        self.assertLess(top, zero)
+        heights = [float(height) for height in re.findall(r"V([-.\d]+)", drawn)][:-1]
+        producing = [kw for kw in power if kw > 0]
+        self.assertEqual(len(heights), len(producing))
+        for height, kw in zip(heights, producing, strict=True):
+            self.assertAlmostEqual(height, zero + (top - zero) * kw / limit, delta=1)
+
+        box, label = chart.bounding_box(), chart.locator(".chart-note").bounding_box()
+        assert box is not None and label is not None
+        self.assertGreaterEqual(label["y"], box["y"])
+
+    def test_the_hours_of_a_clock_change_are_told_apart(self) -> None:
+        # Quarter hours from midnight of the day on which the clock in Madrid goes back.
+        start = datetime(2026, 10, 24, 22, tzinfo=UTC)
+        rows = ["timestamp,pv_power_kw,market_price_eur_per_mwh"]
+        for number in range(100):
+            moment = start + timedelta(minutes=15 * number)
+            hours = 2 if moment < datetime(2026, 10, 25, 1, tzinfo=UTC) else 1
+            local = moment.astimezone(timezone(timedelta(hours=hours)))
+            rows.append(f"{local.isoformat()},{number},{40 + number}")
+        page = self.page_with_a_result(
+            upload("october.csv", "\n".join(rows).encode()),
+            changed(self.scenario, "dataset", timezone_name="Europe/Madrid"),
+        )
+        expect(page.locator("#averages-note")).to_be_hidden()
+
+        page.press("#interval-input", "Home")
+        for number in range(100):
+            text = {
+                0: "Sun 2026-10-25, 00:00 to 00:15 (+02:00)",
+                11: "Sun 2026-10-25, 02:45 to 03:00 (+02:00)",
+                12: "Sun 2026-10-25, 02:00 to 02:15 (+01:00)",
+                99: "Sun 2026-10-25, 23:45 to 00:00 (+01:00)",
+            }.get(number)
+            if text is not None:
+                expect(page.locator("#interval-time")).to_have_text(text)
+                expect(page.locator("#value-price")).to_have_text(f"{40 + number} EUR/MWh")
+            page.press("#interval-input", "ArrowRight")
+
     def test_the_cash_flow_has_a_bar_for_each_year(self) -> None:
         scenario = changed(self.scenario, "financial", capex_eur=600_000)
         page = self.page_with_a_result(scenario=scenario)
@@ -507,7 +612,7 @@ class ExplorerTests(unittest.TestCase):
     def test_the_page_is_not_wider_than_a_phone(self) -> None:
         # A name without a space cannot be broken into lines like other texts.
         long_name = changed(self.month_scenario, "dataset", name="N" * 200, source="S" * 200)
-        for width in (390, 360):
+        for width in (390, 360, 320):
             with self.subTest(width):
                 page = self.open_page(viewport={"width": width, "height": 800})
                 needed = "document.documentElement.scrollWidth"
@@ -529,7 +634,7 @@ class ExplorerTests(unittest.TestCase):
         answer = self.ask_api(page)
         for part in ("inputs", "solver", "dispatch_input_sha256", "analysis_input_sha256"):
             del answer[part]
-        page.route(DISPATCH, lambda route: route.fulfill(json=answer))
+        page.route(DISPATCH, answer_with(answer))
 
         self.run_files(page, self.hourly)
 
@@ -549,6 +654,102 @@ class ExplorerTests(unittest.TestCase):
             with self.subTest(missing):
                 expect(page.locator(f"#{missing}")).to_be_hidden()
         self.assertNotRegex(page.inner_text("main"), r"undefined|null|NaN|\[object")
+
+    def test_a_missing_figure_has_its_reason(self) -> None:
+        for name, values, notes in (
+            (
+                "no capex",
+                {"capex_eur": 0},
+                {
+                    "irr": "The cash flow is never negative, so that no rate makes the NPV zero",
+                    "payback": "Until the cash flow has recovered the capex",
+                },
+            ),
+            (
+                "one lost year",
+                {"annual_fixed_opex_eur": 50_000_000, "project_life_years": 1},
+                {
+                    "irr": "The cash flow never turns positive",
+                    "npv": "Over 1 year at a discount rate of 8%, unlevered and before tax",
+                    "payback": "The year of cash flow does not recover the capex",
+                },
+            ),
+            (
+                "a negative discount rate",
+                {
+                    "discount_rate_fraction": -0.05,
+                    "capex_eur": 3_000_000,
+                    "annual_fixed_opex_eur": 50_000,
+                },
+                {"payback": "Not discounted, the 15 years of cash flow do not recover the capex"},
+            ),
+        ):
+            page = self.page_with_a_result(scenario=changed(self.scenario, "financial", **values))
+            for note, text in notes.items():
+                with self.subTest(name, note=note):
+                    expect(page.locator(f"#note-{note}")).to_have_text(text)
+
+    def test_small_figures_are_not_rounded_away(self) -> None:
+        page = self.open_page()
+        answer = self.ask_api(page)
+        answer["dispatch_summary"].update(
+            baseline_curtailed_energy_mwh=0.005242,
+            curtailed_energy_mwh=0.0,
+            curtailment_reduction_fraction=1.0,
+            incremental_operating_value_eur=0.7134,
+        )
+        answer["inputs"]["battery"]["energy_capacity_kwh"] = 13.5
+        answer["solver"]["phases"]["economic"].update(
+            status="feasible", achieved_relative_mip_gap=4e-5
+        )
+        page.route(DISPATCH, answer_with(answer))
+
+        self.run_files(page, self.hourly)
+
+        for place, text in {
+            "note-curtailment": "0.00524 MWh without the battery, 0 MWh with it",
+            "metric-added-value": "0.713 EUR",
+            "chart-charge": re.compile("Maximum 12.8 kWh.*Minimum 2.7 kWh"),
+            "fact-economic": re.compile("gap below 0.01%$"),
+        }.items():
+            with self.subTest(place):
+                expect(page.locator(f"#{place}")).to_have_text(text)
+
+    def test_a_file_that_changes_after_it_is_chosen_must_be_chosen_again(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            series = Path(directory) / "mine.csv"
+            series.write_bytes(self.hourly["buffer"])
+            page = self.open_page()
+            page.set_input_files("#scenario-input", self.scenario)
+            page.set_input_files("#time-series-input", series)
+            series.write_bytes(self.hourly["buffer"] + b"\n")
+            os.utime(series, (1, 1))
+
+            page.click("#run-button")
+
+            detail = page.locator("#status-detail")
+            expect(detail).to_have_text("mine.csv changed after you chose it. Choose it again.")
+            expect(page.locator("#empty-state")).to_contain_text("The last run failed")
+            expect(page.locator("#run-button")).to_be_focused()
+
+            page.set_input_files("#time-series-input", series)
+
+            expect(page.locator("#status-title")).to_have_text("Ready to run")
+            expect(page.locator("#empty-state")).not_to_contain_text("failed")
+            page.click("#run-button")
+            expect(page.locator("#status-title")).to_have_text(COMPLETE, timeout=WAIT_MS)
+
+    def test_the_page_of_another_server_is_not_shown_as_a_message(self) -> None:
+        page = self.open_page()
+        broken = "<html><h1>502 Bad Gateway</h1></html>"
+        page.route(
+            DISPATCH,
+            lambda route: route.fulfill(status=502, content_type="text/html", body=broken),
+        )
+
+        self.run_files(page, self.hourly)
+
+        expect(page.locator("#status-detail")).to_have_text("The dispatch API failed.")
 
     def test_what_a_file_says_is_shown_as_text(self) -> None:
         markup = "<img src='x' onerror='document.title = 1'>"
@@ -611,6 +812,47 @@ class ExplorerTests(unittest.TestCase):
         expect(page.locator("#time-series-file")).to_have_text("mine.csv")
         page.click("#run-button")
         expect(page.locator("#status-title")).to_have_text(COMPLETE, timeout=WAIT_MS)
+
+    def test_a_file_that_is_not_taken_is_named(self) -> None:
+        page = self.open_page()
+        files = page.evaluate_handle(
+            """() => {
+                const files = new DataTransfer();
+                for (const name of ["first.csv", "second.csv", "notes.txt"]) {
+                    files.items.add(new File(["1"], name));
+                }
+                return files;
+            }"""
+        )
+
+        page.dispatch_event("#scenario-input", "drop", {"dataTransfer": files})
+
+        expect(page.locator("#time-series-file")).to_have_text("first.csv")
+        expect(page.locator("#status-title")).to_have_text("Not taken")
+        expect(page.locator("#status-detail")).to_have_text(
+            "second.csv, notes.txt. A run has one JSON and one CSV file."
+        )
+
+    def test_a_table_keeps_its_rows_on_paper(self) -> None:
+        # The charts of a phone are narrower than those of a printed page, and average more.
+        page = self.page_with_a_result(
+            self.month, self.month_scenario, viewport={"width": 390, "height": 800}
+        )
+        page.get_by_role("button", name="Table of the market price").click()
+        shown = page.locator("#table-price tbody th").all_text_contents()
+        on_screen = page.locator("#chart-price").get_attribute("viewBox")
+
+        on_paper, rows = page.evaluate(
+            """() => {
+                window.dispatchEvent(new Event("beforeprint"));
+                const chart = document.querySelector("#chart-price");
+                const steps = document.querySelectorAll("#table-price tbody th");
+                return [chart.getAttribute("viewBox"), Array.from(steps, (s) => s.textContent)];
+            }"""
+        )
+
+        self.assertNotEqual(on_paper, on_screen)
+        self.assertEqual(rows, shown)
 
     def test_the_printed_report_is_the_result_without_the_form(self) -> None:
         page = self.page_with_a_result(script="window.print = () => { window.printed = true; };")
