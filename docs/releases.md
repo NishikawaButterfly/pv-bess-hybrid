@@ -14,7 +14,7 @@ Version 0.1.0 has none of them. A [workflow](../.github/workflows/release.yml) b
 ## Install a release
 
 ```bash
-python -m pip install "pv-bess-hybrid[api,xlsx] @ https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.2.0/pv_bess_hybrid-0.2.0-py3-none-any.whl"
+python -m pip install "pv-bess-hybrid[api,xlsx] @ https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.3.0/pv_bess_hybrid-0.3.0-py3-none-any.whl"
 ```
 
 Leave out `api` or `xlsx` if you do not need the server or the workbook. The package is not on PyPI, so do not install it from there by its name.
@@ -32,7 +32,7 @@ sha256sum --check SHA256SUMS
 They come from the same page as the files, so they do not show who made them. The signed provenance does. With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify pv_bess_hybrid-0.2.0-py3-none-any.whl --repo NishikawaButterfly/pv-bess-hybrid
+gh attestation verify pv_bess_hybrid-0.3.0-py3-none-any.whl --repo NishikawaButterfly/pv-bess-hybrid
 ```
 
 It passes only if a workflow of this repository built that very file, and it names the workflow and the tag.

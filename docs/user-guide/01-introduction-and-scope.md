@@ -109,7 +109,7 @@ differences on other builds are expected; large ones are worth investigating.
 
 | Component | Value |
 | --- | --- |
-| Package | `pv-bess-hybrid` 0.2.0 |
+| Package | `pv-bess-hybrid` 0.3.0 |
 | Python | 3.13.3 |
 | NumPy | 2.5.5 |
 | SciPy | 1.18.1 |

@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
 
 - `pv-bess --version` prints the version that is installed.
@@ -125,6 +127,7 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - historical electrical-design, thermal, EMF, equipment-selection, compliance, and hard-coded report claims. The old source is not distributed in this repository.
 
-[Unreleased]: https://github.com/NishikawaButterfly/pv-bess-hybrid/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/NishikawaButterfly/pv-bess-hybrid/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/NishikawaButterfly/pv-bess-hybrid/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/NishikawaButterfly/pv-bess-hybrid/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/tag/v0.1.0
