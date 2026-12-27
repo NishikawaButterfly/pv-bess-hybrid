@@ -7,9 +7,10 @@ an issue.
 
 ## Report a wrong result
 
-Open an issue with the smallest scenario and hourly series that show it, the command,
-the version, and the value that you expected with the reason for it: a formula, a
-source, or a calculation of your own. Use made-up data. Do not send data of a real plant, customer or tender.
+Open an issue with the smallest scenario and hourly series that show it, the command, the
+version (`pv-bess --version`), and the value that you expected with the reason for it: a
+formula, a source, or a calculation of your own. Use made-up data. Do not send data of a
+real plant, customer or tender.
 
 ## Set up and check
 

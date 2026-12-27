@@ -29,7 +29,7 @@ from pv_bess.io import (
     write_results,
     write_sensitivity_results,
 )
-from pv_bess.provenance import analysis_sha256, scenario_sha256
+from pv_bess.provenance import analysis_sha256, package_version, scenario_sha256
 from pv_bess.sensitivity import run_sensitivity
 
 
@@ -38,6 +38,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="pv-bess",
         description="Validate and optimize auditable PV-BESS scenarios.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {package_version()}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate", help="validate a scenario without solving it")

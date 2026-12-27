@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ### Added
 
+- `pv-bess --version` prints the version that is installed.
+
 - `import_fee_eur_per_mwh` in the grid block: what a MWh from the grid costs on top of its market price, such as network charges, taxes, and the margin of a supplier. The optimizer weighs it, the operating value, the NPV and the LCOS include it, and it is a column of `dispatch.csv`, a figure of the summary, and a sensitivity parameter. Without a fee, the results and the input hashes are those of 0.2.0. `model_version` is `dispatch-milp-1.2`.
 
 - a warning when a run buys energy and the scenario does not say what it costs besides its price. Grid charging looked better than it is, and nothing in the result said so. A fee of `0` states that there is none.
