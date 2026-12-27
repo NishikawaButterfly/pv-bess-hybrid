@@ -10,6 +10,10 @@ from typing import Any, Literal
 
 SCHEMA_VERSION = "1.0"
 MODEL_VERSION = "dispatch-milp-1.2"
+
+# The two ways to give the years after the first their schedule.
+FIRST_YEAR_SCALED = "first_year_scaled"
+SOLVED_EACH_YEAR = "solved_each_year"
 HOURS_PER_YEAR = 8_760
 _MAX_POWER_KW = 1_000_000_000.0
 _MAX_ENERGY_KWH = 1_000_000_000_000.0
@@ -76,6 +80,10 @@ class BatteryConfig:
     minimum_capacity_fraction: float = 0.0
     # What a warranty allows, in cycles of the nominal capacity. ``None`` sets no limit.
     max_equivalent_full_cycles_per_year: float | None = None
+    # The share of the nominal capacity that a faded project year still has. It scales the
+    # window of the stored energy. A cycle and the limit on cycles stay those of the nominal
+    # capacity. It is not a key of a scenario file: the years of a project set it.
+    capacity_fraction: float = 1.0
 
     def __post_init__(self) -> None:
         for name in ("energy_capacity_kwh", "max_charge_power_kw", "max_discharge_power_kw"):
@@ -135,6 +143,9 @@ class BatteryConfig:
             _require_finite(name, value)
             if not 0 <= value < 1:
                 raise ValueError(f"{name} must be in [0, 1)")
+        _require_finite("capacity_fraction", self.capacity_fraction)
+        if not 0 < self.capacity_fraction <= 1:
+            raise ValueError("capacity_fraction must be greater than zero and at most one")
         if self.max_equivalent_full_cycles_per_year is not None:
             name = "max_equivalent_full_cycles_per_year"
             _require_finite(name, self.max_equivalent_full_cycles_per_year)
@@ -159,20 +170,26 @@ class BatteryConfig:
         return self.terminal_soc_fraction
 
     @property
+    def available_capacity_kwh(self) -> float:
+        """The capacity of the year: the nominal one times ``capacity_fraction``."""
+
+        return self.energy_capacity_kwh * self.capacity_fraction
+
+    @property
     def minimum_soc_kwh(self) -> float:
-        return self.energy_capacity_kwh * self.minimum_soc_fraction
+        return self.available_capacity_kwh * self.minimum_soc_fraction
 
     @property
     def maximum_soc_kwh(self) -> float:
-        return self.energy_capacity_kwh * self.maximum_soc_fraction
+        return self.available_capacity_kwh * self.maximum_soc_fraction
 
     @property
     def initial_soc_kwh(self) -> float:
-        return self.energy_capacity_kwh * self.initial_soc_fraction
+        return self.available_capacity_kwh * self.initial_soc_fraction
 
     @property
     def terminal_soc_kwh(self) -> float:
-        return self.energy_capacity_kwh * self.resolved_terminal_soc_fraction
+        return self.available_capacity_kwh * self.resolved_terminal_soc_fraction
 
     @property
     def usable_energy_kwh(self) -> float:
@@ -287,6 +304,8 @@ class FinancialAssumptions:
     annualization_factor: float = 1.0
     annual_benefit_degradation_fraction: float = 0.0
     annual_opex_escalation_fraction: float = 0.0
+    # ``SOLVED_EACH_YEAR`` solves every project year at the capacity that fade has left it.
+    yearly_schedule: str = FIRST_YEAR_SCALED
 
     def __post_init__(self) -> None:
         _require_nonnegative("capex_eur", self.capex_eur)
@@ -314,6 +333,10 @@ class FinancialAssumptions:
             raise ValueError("annual_benefit_degradation_fraction must be in [0, 1)")
         if not -0.95 <= self.annual_opex_escalation_fraction <= 1:
             raise ValueError("annual_opex_escalation_fraction must be in [-0.95, 1]")
+        if self.yearly_schedule not in (FIRST_YEAR_SCALED, SOLVED_EACH_YEAR):
+            raise ValueError(
+                f"yearly_schedule must be {FIRST_YEAR_SCALED!r} or {SOLVED_EACH_YEAR!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -441,14 +464,38 @@ class DispatchResult:
 
 
 @dataclass(frozen=True, slots=True)
+class ProjectYear:
+    """A project year that was solved at its own capacity.
+
+    The cycles are of the nominal capacity, and the value is the incremental operating
+    value of the horizon times the annualization factor, before the benefit haircut and
+    fixed OPEX. The two statuses are those of the solve of the year.
+    """
+
+    year: int
+    capacity_fraction: float
+    annualized_equivalent_full_cycles: float
+    annualized_incremental_operating_value_eur: float
+    dispatch_input_sha256: str
+    economic_phase_status: SolverPhaseStatus
+    refinement_phase_status: SolverPhaseStatus
+
+
+@dataclass(frozen=True, slots=True)
 class CapacityFadeSummary:
-    """Per-year usable-capacity trajectory derived from the battery fade parameters."""
+    """Per-year usable-capacity trajectory derived from the battery fade parameters.
+
+    ``annualized_equivalent_full_cycles`` is that of the first year. ``years`` is empty
+    unless ``yearly_schedule`` is ``SOLVED_EACH_YEAR``.
+    """
 
     calendar_fade_fraction_per_year: float
     cycling_fade_fraction_per_efc: float
     minimum_capacity_fraction: float
     annualized_equivalent_full_cycles: float
     capacity_fraction_by_year: tuple[float, ...]
+    yearly_schedule: str = FIRST_YEAR_SCALED
+    years: tuple[ProjectYear, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

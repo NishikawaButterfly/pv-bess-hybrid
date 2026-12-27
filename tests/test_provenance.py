@@ -42,6 +42,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "calendar_fade_fraction_per_year": 0.01,
         "cycling_fade_fraction_per_efc": 0.0001,
         "minimum_capacity_fraction": 0.2,
+        "capacity_fraction": 0.9,
     },
     "grid": {
         "export_limit_kw": 4_000.0,
@@ -57,8 +58,11 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "annualization_factor": 360.0,
         "annual_benefit_degradation_fraction": 0.0,
         "annual_opex_escalation_fraction": 0.0,
+        "yearly_schedule": "solved_each_year",
     },
 }
+# The years of a project set it; a scenario file has the whole capacity.
+NOT_IN_A_FILE = {"capacity_fraction"}
 FADE = {
     "calendar_fade_fraction_per_year",
     "cycling_fade_fraction_per_efc",
@@ -140,7 +144,9 @@ class InputHashTests(unittest.TestCase):
     def test_every_input_is_read_from_the_scenario_file(self) -> None:
         given = json.loads(SAMPLE.read_text(encoding="utf-8"))
         for block, others in OTHER_VALUES.items():
-            given[block].update(others)
+            given[block].update(
+                {name: value for name, value in others.items() if name not in NOT_IN_A_FILE}
+            )
         with tempfile.TemporaryDirectory() as directory:
             series = SAMPLE.with_name(given["time_series_csv"])
             (Path(directory) / series.name).write_bytes(series.read_bytes())
@@ -155,6 +161,8 @@ class InputHashTests(unittest.TestCase):
         }
         for block, others in OTHER_VALUES.items():
             for name, value in others.items():
+                if name in NOT_IN_A_FILE:
+                    continue
                 with self.subTest(block=block, name=name):
                     self.assertEqual(getattr(read[block], name), value)
 

@@ -118,6 +118,19 @@ class ApiTests(unittest.TestCase):
         self.assertIn("annual_opex_escalation_fraction", warnings[0])
         self.assertIn("100%", warnings[0])
 
+    def test_a_scenario_that_asks_for_a_solve_of_each_year_is_refused_unsolved(self) -> None:
+        scenario = json.loads(self.sample.read_text(encoding="utf-8"))
+        scenario["battery"]["calendar_fade_fraction_per_year"] = 0.02
+        scenario["financial"]["yearly_schedule"] = "solved_each_year"
+        with unittest.mock.patch("pv_bess.api.optimize_dispatch") as solver:
+            response = self.client.post(
+                "/api/v1/dispatch",
+                files=self._files(json.dumps(scenario).encode("utf-8")),
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("the web service do not", response.text)
+        self.assertEqual(solver.call_count, 0)
+
     def test_dispatch_includes_the_interval_series_for_charting(self) -> None:
         response = self.client.post("/api/v1/dispatch", files=self._files())
         self.assertEqual(response.status_code, 200)

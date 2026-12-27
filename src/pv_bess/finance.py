@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from itertools import pairwise
 from math import isfinite
 
 from pv_bess.models import (
     HOURS_PER_YEAR,
+    SOLVED_EACH_YEAR,
     CapacityFadeSummary,
     DispatchResult,
     FinancialAssumptions,
     FinancialResult,
+    ProjectYear,
     Scenario,
 )
 from pv_bess.provenance import analysis_sha256, inputs_payload, scenario_sha256
@@ -237,7 +240,7 @@ def _annual_lcos_inputs(
     return representative_cost_eur, dispatch.summary.battery_discharge_energy_mwh
 
 
-def _fade_floor_message(
+def fade_floor_message(
     year: int, fraction: float, minimum_capacity_fraction: float, *, without_cycling: bool = False
 ) -> str:
     """Say which year falls below the floor, or by which year at the latest.
@@ -261,7 +264,7 @@ def _fade_floor_message(
 
 
 def financial_precondition_errors(
-    scenario: Scenario, assumptions: FinancialAssumptions
+    scenario: Scenario, assumptions: FinancialAssumptions, *, each_year_solvable: bool = False
 ) -> tuple[str, ...]:
     """The financial layer's refusals that are decidable from the inputs alone.
 
@@ -275,6 +278,10 @@ def financial_precondition_errors(
     breaches at or before the reported year. A breach that needs the cycling
     contribution depends on the solved dispatch's equivalent full cycles and
     stays with the run-time guard.
+
+    ``each_year_solvable`` says that the caller solves every project year when the
+    scenario asks for it. A caller that solves the first year alone leaves it false, and
+    so refuses such a scenario before it solves.
     """
 
     errors: list[str] = []
@@ -289,7 +296,7 @@ def financial_precondition_errors(
             fraction = 1 - battery.calendar_fade_fraction_per_year * (year - 1)
             if fraction < battery.minimum_capacity_fraction:
                 errors.append(
-                    _fade_floor_message(
+                    fade_floor_message(
                         year,
                         fraction,
                         battery.minimum_capacity_fraction,
@@ -297,20 +304,113 @@ def financial_precondition_errors(
                     )
                 )
                 break
+    if assumptions.yearly_schedule == SOLVED_EACH_YEAR:
+        if (
+            battery.calendar_fade_fraction_per_year == 0
+            and battery.cycling_fade_fraction_per_efc == 0
+        ):
+            errors.append(
+                f"yearly_schedule {SOLVED_EACH_YEAR!r} needs calendar_fade_fraction_per_year or "
+                "cycling_fade_fraction_per_efc above zero; without fade every project year "
+                "has the schedule of the first"
+            )
+        elif not each_year_solvable:
+            errors.append(
+                f"yearly_schedule {SOLVED_EACH_YEAR!r} needs the schedule of every project "
+                "year; the run command solves them, and the sensitivity command and the web "
+                "service do not"
+            )
     return tuple(errors)
+
+
+def year_scenario(scenario: Scenario, capacity_fraction: float) -> Scenario:
+    """Return the scenario of a project year that has this share of the nominal capacity.
+
+    The window of the stored energy shrinks with the capacity, and the power, the prices
+    and the limit on cycles stay. The whole capacity gives the scenario itself.
+    """
+
+    return replace(scenario, battery=replace(scenario.battery, capacity_fraction=capacity_fraction))
+
+
+def capacity_after_years(
+    dispatches: Sequence[DispatchResult],
+    scenario: Scenario,
+    assumptions: FinancialAssumptions,
+) -> float:
+    """Return the capacity that the years of these schedules leave to the next year.
+
+    It is the nominal capacity less the calendar fade of those years and the cycling fade
+    of the cycles that their schedules take, counted of the nominal capacity. The fade is
+    summed and subtracted once, so without cycling fade the result is the one of the
+    scaled first year, bit for bit. No schedule gives the whole capacity.
+    """
+
+    battery = scenario.battery
+    annualized_efc = sum(
+        item.summary.equivalent_full_cycles * assumptions.annualization_factor
+        for item in dispatches
+    )
+    return 1 - (
+        battery.calendar_fade_fraction_per_year * len(dispatches)
+        + battery.cycling_fade_fraction_per_efc * annualized_efc
+    )
+
+
+def _solved_years(
+    yearly_dispatches: Sequence[DispatchResult],
+    scenario: Scenario,
+    assumptions: FinancialAssumptions,
+) -> tuple[ProjectYear, ...]:
+    """Check that each year was solved at its capacity, and return the years."""
+
+    if len(yearly_dispatches) != assumptions.project_life_years:
+        raise ValueError(
+            f"yearly_schedule {SOLVED_EACH_YEAR!r} needs one schedule for each of the "
+            f"{assumptions.project_life_years} project years; received {len(yearly_dispatches)}"
+        )
+    battery = scenario.battery
+    years: list[ProjectYear] = []
+    for year, dispatch in enumerate(yearly_dispatches, start=1):
+        fraction = capacity_after_years(yearly_dispatches[: year - 1], scenario, assumptions)
+        if fraction < battery.minimum_capacity_fraction:
+            raise ValueError(fade_floor_message(year, fraction, battery.minimum_capacity_fraction))
+        if dispatch.input_sha256 != scenario_sha256(year_scenario(scenario, fraction)):
+            raise ValueError(
+                f"the schedule of project year {year} was not solved at the capacity of that year"
+            )
+        years.append(
+            ProjectYear(
+                year=year,
+                capacity_fraction=fraction,
+                annualized_equivalent_full_cycles=(
+                    dispatch.summary.equivalent_full_cycles * assumptions.annualization_factor
+                ),
+                annualized_incremental_operating_value_eur=(
+                    dispatch.summary.incremental_operating_value_eur
+                    * assumptions.annualization_factor
+                ),
+                dispatch_input_sha256=dispatch.input_sha256,
+                economic_phase_status=dispatch.economic_phase.status,
+                refinement_phase_status=dispatch.refinement_phase.status,
+            )
+        )
+    return tuple(years)
 
 
 def _capacity_fade_schedule(
     dispatch: DispatchResult,
     scenario: Scenario,
     assumptions: FinancialAssumptions,
+    years: tuple[ProjectYear, ...] | None,
 ) -> CapacityFadeSummary | None:
     """Return the per-year capacity trajectory, or ``None`` when no fade is configured.
 
-    The representative dispatch is never re-solved: every project year keeps the
-    year-one schedule scaled by its capacity fraction. Cycling fade accrues at the
-    year-one annualized equivalent full cycles for every year, a first-order
-    simplification that slightly overstates fade late in the project life.
+    Without ``years`` the representative dispatch is not solved again: every project
+    year keeps the year-one schedule scaled by its capacity fraction. Cycling fade accrues
+    at the year-one annualized equivalent full cycles for every year, a first-order
+    simplification that slightly overstates fade late in the project life. With ``years``
+    the trajectory is theirs.
     """
 
     battery = scenario.battery
@@ -321,11 +421,21 @@ def _capacity_fade_schedule(
         battery.calendar_fade_fraction_per_year
         + battery.cycling_fade_fraction_per_efc * annualized_efc
     )
+    if years is not None:
+        return CapacityFadeSummary(
+            calendar_fade_fraction_per_year=battery.calendar_fade_fraction_per_year,
+            cycling_fade_fraction_per_efc=battery.cycling_fade_fraction_per_efc,
+            minimum_capacity_fraction=battery.minimum_capacity_fraction,
+            annualized_equivalent_full_cycles=annualized_efc,
+            capacity_fraction_by_year=tuple(item.capacity_fraction for item in years),
+            yearly_schedule=SOLVED_EACH_YEAR,
+            years=years,
+        )
     fractions: list[float] = []
     for year in range(1, assumptions.project_life_years + 1):
         fraction = 1 - fade_per_year * (year - 1)
         if fraction < battery.minimum_capacity_fraction:
-            raise ValueError(_fade_floor_message(year, fraction, battery.minimum_capacity_fraction))
+            raise ValueError(fade_floor_message(year, fraction, battery.minimum_capacity_fraction))
         fractions.append(fraction)
     return CapacityFadeSummary(
         calendar_fade_fraction_per_year=battery.calendar_fade_fraction_per_year,
@@ -340,32 +450,82 @@ def evaluate_financials(
     dispatch: DispatchResult,
     scenario: Scenario,
     assumptions: FinancialAssumptions,
+    yearly_dispatches: Sequence[DispatchResult] | None = None,
 ) -> FinancialResult:
-    """Evaluate incremental battery cash flows using explicit annualization assumptions."""
+    """Evaluate incremental battery cash flows using explicit annualization assumptions.
+
+    ``yearly_dispatches`` is the schedule of each project year, as
+    :func:`pv_bess.project_years.solve_project_years` returns them. A scenario that asks
+    for ``solved_each_year`` needs them, and another scenario must not have them. Each
+    year then has the value, the cost and the discharge of its own schedule.
+    """
 
     if dispatch.input_sha256 != scenario_sha256(scenario):
         raise ValueError("dispatch result does not match the supplied scenario")
-    for message in financial_precondition_errors(scenario, assumptions):
+    for message in financial_precondition_errors(
+        scenario, assumptions, each_year_solvable=yearly_dispatches is not None
+    ):
         raise ValueError(message)
+    if yearly_dispatches is not None:
+        if assumptions.yearly_schedule != SOLVED_EACH_YEAR:
+            raise ValueError(
+                f"the schedules of the project years are for yearly_schedule {SOLVED_EACH_YEAR!r}"
+            )
+        return _evaluate(dispatch, scenario, assumptions, tuple(yearly_dispatches))
+    return _evaluate(dispatch, scenario, assumptions, None)
+
+
+def _evaluate(
+    dispatch: DispatchResult,
+    scenario: Scenario,
+    assumptions: FinancialAssumptions,
+    yearly_dispatches: tuple[DispatchResult, ...] | None,
+) -> FinancialResult:
+    life = range(1, assumptions.project_life_years + 1)
+    factor = assumptions.annualization_factor
 
     # A fraction of exactly 1.0 is a bit-exact multiplicative identity, so the
     # no-fade path reproduces the pre-fade cash flows and LCOS byte for byte.
-    capacity_fade = _capacity_fade_schedule(dispatch, scenario, assumptions)
+    years = None
+    if yearly_dispatches is not None:
+        years = _solved_years(yearly_dispatches, scenario, assumptions)
+    capacity_fade = _capacity_fade_schedule(dispatch, scenario, assumptions, years)
     if capacity_fade is None:
         capacity_fractions: tuple[float, ...] = (1.0,) * assumptions.project_life_years
     else:
         capacity_fractions = capacity_fade.capacity_fraction_by_year
 
-    annual_incremental_value_eur = (
-        dispatch.summary.incremental_operating_value_eur * assumptions.annualization_factor
-    )
+    # What each year earns, costs and discharges before the haircut, OPEX and discounting:
+    # the first year scaled by the capacity of the year, or the schedule of the year itself.
+    representative_cost_eur, representative_discharge_mwh = _annual_lcos_inputs(dispatch, scenario)
+    values_eur = [
+        dispatch.summary.incremental_operating_value_eur * factor * fraction
+        for fraction in capacity_fractions
+    ]
+    variable_costs_eur = [
+        representative_cost_eur * factor * fraction for fraction in capacity_fractions
+    ]
+    discharges_mwh = [
+        representative_discharge_mwh * factor * fraction for fraction in capacity_fractions
+    ]
+    year_warnings: list[str] = []
+    if yearly_dispatches is not None and years is not None:
+        values_eur = [item.annualized_incremental_operating_value_eur for item in years]
+        lcos_inputs = [_annual_lcos_inputs(item, scenario) for item in yearly_dispatches]
+        variable_costs_eur = [cost * factor for cost, _ in lcos_inputs]
+        discharges_mwh = [discharge * factor for _, discharge in lcos_inputs]
+        year_warnings = [
+            f"project year {year}: {warning}"
+            for year, item in enumerate(yearly_dispatches[1:], start=2)
+            for warning in item.warnings
+        ]
+
     cash_flows: list[float] = [-assumptions.capex_eur]
-    for year in range(1, assumptions.project_life_years + 1):
+    for year in life:
         performance = (1 - assumptions.annual_benefit_degradation_fraction) ** (year - 1)
         opex_factor = (1 + assumptions.annual_opex_escalation_fraction) ** (year - 1)
         cash_flows.append(
-            annual_incremental_value_eur * capacity_fractions[year - 1] * performance
-            - assumptions.annual_fixed_opex_eur * opex_factor
+            values_eur[year - 1] * performance - assumptions.annual_fixed_opex_eur * opex_factor
         )
 
     npv_eur = net_present_value(cash_flows, assumptions.discount_rate_fraction)
@@ -375,24 +535,14 @@ def evaluate_financials(
 
     # Both sides of the LCOS ratio follow the same per-year capacity trajectory
     # as the NPV cash flows: a faded year costs less and discharges less alike.
-    representative_cost_eur, representative_discharge_mwh = _annual_lcos_inputs(dispatch, scenario)
     discounted_cost_eur = assumptions.capex_eur
     discounted_discharge_mwh = 0.0
-    for year in range(1, assumptions.project_life_years + 1):
-        capacity_fraction = capacity_fractions[year - 1]
+    for year in life:
         opex_factor = (1 + assumptions.annual_opex_escalation_fraction) ** (year - 1)
         discount_factor = (1 + assumptions.discount_rate_fraction) ** year
-        annual_variable_cost = (
-            representative_cost_eur * assumptions.annualization_factor * capacity_fraction
-        )
         annual_fixed_cost = assumptions.annual_fixed_opex_eur * opex_factor
-        discounted_cost_eur += (annual_variable_cost + annual_fixed_cost) / discount_factor
-        discounted_discharge_mwh += (
-            representative_discharge_mwh
-            * assumptions.annualization_factor
-            * capacity_fraction
-            / discount_factor
-        )
+        discounted_cost_eur += (variable_costs_eur[year - 1] + annual_fixed_cost) / discount_factor
+        discounted_discharge_mwh += discharges_mwh[year - 1] / discount_factor
     lcos_eur_per_mwh = None
     if discounted_discharge_mwh > 1e-12:
         lcos_eur_per_mwh = discounted_cost_eur / discounted_discharge_mwh
@@ -410,6 +560,7 @@ def evaluate_financials(
         capacity_fade=capacity_fade,
         warnings=(
             *dispatch.warnings,
+            *year_warnings,
             *assumption_warnings(assumptions),
             *annualization_warnings(scenario, assumptions),
             *import_fee_warnings(scenario, dispatch),

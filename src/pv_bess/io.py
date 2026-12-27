@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 from unicodedata import category
 
 from pv_bess.models import (
+    FIRST_YEAR_SCALED,
     SCHEMA_VERSION,
     BatteryConfig,
     DatasetMetadata,
@@ -87,6 +88,7 @@ _FINANCIAL_KEYS = {
     "annualization_factor",
     "annual_benefit_degradation_fraction",
     "annual_opex_escalation_fraction",
+    "yearly_schedule",
 }
 
 
@@ -371,6 +373,11 @@ def _parse_scenario(
             ),
             annual_opex_escalation_fraction=_number(
                 financial_data, "annual_opex_escalation_fraction", 0.0
+            ),
+            yearly_schedule=(
+                _required_string(financial_data, "yearly_schedule")
+                if "yearly_schedule" in financial_data
+                else FIRST_YEAR_SCALED
             ),
         )
         scenario = Scenario(
@@ -742,6 +749,10 @@ def write_results(
             cycling_fade_fraction_per_efc=fade.cycling_fade_fraction_per_efc,
             minimum_capacity_fraction=fade.minimum_capacity_fraction,
         )
+        if fade.yearly_schedule == FIRST_YEAR_SCALED:
+            # The scaled first year keeps the keys of earlier releases exactly.
+            del financial_summary["capacity_fade"]["yearly_schedule"]
+            del financial_summary["capacity_fade"]["years"]
     payload = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "scenario_name": dispatch.scenario_name,

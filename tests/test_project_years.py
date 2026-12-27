@@ -237,6 +237,19 @@ class GuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "^yearly_schedule 'solved_each_year' needs"):
             evaluate_financials(optimize_dispatch(scenario), scenario, assumptions)
 
+    def test_the_sensitivity_command_refuses_before_it_solves(self) -> None:
+        from pv_bess.sensitivity import parse_sensitivity_spec, run_sensitivity
+
+        spec = parse_sensitivity_spec(
+            {"schema_version": "1.0", "parameters": {"capex_eur": {"multipliers": [1.1]}}}
+        )
+        with (
+            patch("pv_bess.sensitivity.optimize_dispatch") as solver,
+            self.assertRaisesRegex(ValueError, "^yearly_schedule 'solved_each_year' needs"),
+        ):
+            run_sensitivity(_scenario(), _assumptions(), spec)
+        self.assertEqual(solver.call_count, 0)
+
     def test_without_fade_there_is_nothing_to_solve_again(self) -> None:
         scenario = make_scenario([2_000, 0], [20, 100])
         errors = financial_precondition_errors(scenario, _assumptions(), each_year_solvable=True)
@@ -269,6 +282,41 @@ class GuardTests(unittest.TestCase):
         assert fade is not None and scaled_fade is not None
         self.assertEqual(fade.capacity_fraction_by_year, scaled_fade.capacity_fraction_by_year)
         self.assertEqual(fade.capacity_fraction_by_year[-1], 0.8)
+
+    def test_the_floor_holds_for_schedules_that_another_scenario_solved(self) -> None:
+        scenario, assumptions = _scenario(), _assumptions(years=3)
+        years, _ = _solved(scenario, assumptions)
+        # The floor is not part of the dispatch problem, so the schedules still match.
+        floored = replace(
+            scenario, battery=replace(scenario.battery, minimum_capacity_fraction=0.85)
+        )
+        with self.assertRaisesRegex(ValueError, "^the fade parameters drive the year-3 capacity"):
+            evaluate_financials(years[0], floored, assumptions, yearly_dispatches=years)
+
+    def test_schedules_of_the_years_need_a_scenario_that_asks_for_them(self) -> None:
+        from pv_bess.project_years import solve_project_years
+
+        scenario, assumptions = _scenario(), _assumptions()
+        years, _ = _solved(scenario, assumptions)
+        scaled = _assumptions(yearly_schedule="first_year_scaled")
+        with self.assertRaisesRegex(ValueError, "are for yearly_schedule 'solved_each_year'"):
+            evaluate_financials(years[0], scenario, scaled, yearly_dispatches=years)
+        with self.assertRaisesRegex(ValueError, "does not match the supplied scenario"):
+            solve_project_years(years[1], scenario, assumptions)
+
+    def test_a_scenario_file_cannot_set_the_capacity_of_a_year(self) -> None:
+        with self.assertRaisesRegex(ValueError, "capacity_fraction must be greater than zero"):
+            replace(_scenario().battery, capacity_fraction=0.0)
+        with tempfile.TemporaryDirectory() as directory:
+            payload = json.loads(_SAMPLE.read_text(encoding="utf-8"))
+            payload["battery"]["capacity_fraction"] = 0.9
+            path = Path(directory) / "scenario.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            (Path(directory) / "hourly.csv").write_bytes(
+                _SAMPLE.with_name("hourly.csv").read_bytes()
+            )
+            with self.assertRaisesRegex(ValueError, "capacity_fraction"):
+                load_scenario(path)
 
     def test_an_unknown_way_is_refused(self) -> None:
         with self.assertRaisesRegex(

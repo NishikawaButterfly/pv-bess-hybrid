@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from pv_bess.models import FinancialAssumptions, Scenario
+from pv_bess.models import FIRST_YEAR_SCALED, FinancialAssumptions, Scenario
 
 
 def package_version() -> str:
@@ -57,6 +57,9 @@ def scenario_payload(scenario: Scenario) -> dict[str, Any]:
     limit = scenario.battery.max_equivalent_full_cycles_per_year
     if limit is not None:
         plant["battery"]["max_equivalent_full_cycles_per_year"] = limit
+    # The whole capacity is the problem of a scenario file, and so is its hash.
+    if scenario.battery.capacity_fraction != 1:
+        plant["battery"]["capacity_fraction"] = scenario.battery.capacity_fraction
     return {
         **plant,
         "intervals": [
@@ -116,9 +119,13 @@ def scenario_sha256(scenario: Scenario) -> str:
 
 
 def financial_payload(assumptions: FinancialAssumptions) -> dict[str, Any]:
-    """Return every financial calculation input as a JSON-compatible mapping."""
+    """Return every financial calculation input as a JSON-compatible mapping.
 
-    return {
+    ``yearly_schedule`` is here when it asks for something other than the scaled first
+    year, so the payload and the hash of a scenario that does not ask are those of before.
+    """
+
+    payload: dict[str, Any] = {
         "capex_eur": assumptions.capex_eur,
         "annual_fixed_opex_eur": assumptions.annual_fixed_opex_eur,
         "project_life_years": assumptions.project_life_years,
@@ -127,6 +134,9 @@ def financial_payload(assumptions: FinancialAssumptions) -> dict[str, Any]:
         "annual_benefit_degradation_fraction": (assumptions.annual_benefit_degradation_fraction),
         "annual_opex_escalation_fraction": assumptions.annual_opex_escalation_fraction,
     }
+    if assumptions.yearly_schedule != FIRST_YEAR_SCALED:
+        payload["yearly_schedule"] = assumptions.yearly_schedule
+    return payload
 
 
 def _fade_payload(scenario: Scenario) -> dict[str, Any]:
