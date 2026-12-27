@@ -174,6 +174,11 @@ See [known limitations](docs/limitations.md) and the [roadmap](ROADMAP.md).
 
 Only fictional or explicitly redistributable data belongs in this public repository. Imported time series are processed locally and the package makes no network calls. Report vulnerabilities through the process in [SECURITY.md](SECURITY.md).
 
+## Contributing
+
+[Contributing](CONTRIBUTING.md) says how to report a wrong result and how to propose a
+change.
+
 ## License
 
 Source code is available under the [MIT License](LICENSE). The synthetic CSV fixture is released under CC0-1.0 as documented in [`sample-data/README.md`](sample-data/README.md).
