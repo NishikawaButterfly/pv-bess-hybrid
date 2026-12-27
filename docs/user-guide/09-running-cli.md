@@ -14,7 +14,8 @@ python -m pip install --no-deps -e .
 ```
 
 This installs a clone of the repository. Each release also has a package to
-[install without one](../releases.md#install-a-release).
+[install without one](../releases.md#install-a-release). `pv-bess --version` prints the version
+that is installed.
 
 The kernel needs only NumPy and SciPy. The HTTP API and the Excel export are optional
 extras (`requirements-api.txt`, `requirements-xlsx.txt`), and neither is imported unless

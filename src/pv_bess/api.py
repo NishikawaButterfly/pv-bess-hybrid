@@ -7,7 +7,6 @@ import mimetypes
 import os
 import tempfile
 import threading
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +27,7 @@ from pv_bess.io import (
     write_results,
 )
 from pv_bess.models import MODEL_VERSION, SCHEMA_VERSION
+from pv_bess.provenance import package_version
 
 _READ_CHUNK_BYTES = 65_536
 
@@ -66,15 +66,6 @@ _WEB_DIRECTORY = _resolve_web_directory()
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
-
-
-def _package_version() -> str:
-    """Best-effort distribution version; source checkouts may lack metadata."""
-
-    try:
-        return metadata.version("pv-bess-hybrid")
-    except metadata.PackageNotFoundError:
-        return "unknown"
 
 
 def _read_bounded_upload(upload: UploadFile, name: str, maximum_bytes: int) -> bytes:
@@ -145,13 +136,13 @@ def create_app() -> FastAPI:
     max_intervals = _limit_setting("PV_BESS_MAX_INTERVALS", _MAX_INTERVALS)
     free_runs = threading.BoundedSemaphore(_limit_setting("PV_BESS_MAX_CONCURRENT_RUNS", 1))
 
-    application = FastAPI(title="pv-bess-hybrid API", version=_package_version())
+    application = FastAPI(title="pv-bess-hybrid API", version=package_version())
 
     @application.get("/health")
     def health() -> dict[str, str | None]:
         return {
             "status": "ok",
-            "kernel_version": _package_version(),
+            "kernel_version": package_version(),
             "schema_version": SCHEMA_VERSION,
             "model_version": MODEL_VERSION,
             "solver_interface_name": "scipy.optimize.milp",

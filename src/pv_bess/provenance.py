@@ -6,11 +6,21 @@ import hashlib
 import json
 import math
 from datetime import UTC, timedelta
+from importlib import metadata
 from typing import Any
 
 import numpy as np
 
 from pv_bess.models import FinancialAssumptions, Scenario
+
+
+def package_version() -> str:
+    """The version of the installed package, which a checkout that is not installed lacks."""
+
+    try:
+        return metadata.version("pv-bess-hybrid")
+    except metadata.PackageNotFoundError:
+        return "unknown"
 
 
 def numpy_build() -> dict[str, str | None]:
