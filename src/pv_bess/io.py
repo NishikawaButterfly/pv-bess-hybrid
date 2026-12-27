@@ -244,7 +244,7 @@ def _parse_csv(reader: csv.DictReader[str]) -> tuple[IntervalInput, ...]:
         raise ScenarioFileError("CSV header must be exactly: " + ",".join(_CSV_COLUMNS))
 
     intervals: list[IntervalInput] = []
-    for line_number, row in enumerate(reader, start=2):
+    for row in reader:
         if len(intervals) >= _MAX_INTERVALS:
             raise ScenarioFileError(f"CSV exceeds the {_MAX_INTERVALS}-row limit")
         try:
@@ -264,7 +264,7 @@ def _parse_csv(reader: csv.DictReader[str]) -> tuple[IntervalInput, ...]:
                 )
             )
         except (KeyError, TypeError, ValueError) as exc:
-            raise ScenarioFileError(f"invalid CSV row {line_number}: {exc}") from exc
+            raise ScenarioFileError(f"invalid CSV row {reader.line_num}: {exc}") from exc
     return tuple(intervals)
 
 

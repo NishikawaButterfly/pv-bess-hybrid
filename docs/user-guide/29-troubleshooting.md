@@ -6,6 +6,8 @@ noted.
 
 ## Time-series CSV
 
+`N` is the number of the line in the file. The header is line 1, and empty lines count too.
+
 | Message | Cause | Fix |
 | --- | --- | --- |
 | `CSV header must be exactly: timestamp,pv_power_kw,market_price_eur_per_mwh` | Renamed, reordered, or semicolon-delimited header; also an empty file | Use the exact header, comma-delimited, in that order |

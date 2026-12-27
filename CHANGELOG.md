@@ -26,6 +26,7 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ### Fixed
 
+- An error in the hourly CSV names the line of the file. Empty lines were not counted, so the number was too low after one.
 - `pv-bess run` and `pv-bess sensitivity` check the output directory before they solve anything. They refused to overwrite earlier results only after the solve, so the work was thrown away. An `--output` that names a file is refused at the start as well, with a reason.
 
 - the message about a battery that falls below its `minimum_capacity_fraction` says when it counts calendar fade alone. With cycling fade as well, the year it names is the latest one, and shortening the project to the year before could end in a second refusal, after the solve.
