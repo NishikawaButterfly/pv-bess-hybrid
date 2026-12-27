@@ -110,13 +110,16 @@ transformation of one schedule.
 
 ## The limitation you must state
 
-**The dispatch is not re-solved per year.** Every project year reuses the year-one
+**By default the dispatch is not re-solved per year.** Every project year reuses the year-one
 schedule, multiplied by that year's capacity fraction. A genuinely faded battery would
 *reshape* its schedule — shifting when it charges, giving up its least valuable cycles
 first, working around a smaller usable window — rather than shrinking every flow uniformly.
 
-The repository is explicit about this in [limitations](../limitations.md). Re-solving each
-project year at its reduced capacity is future work.
+The repository is explicit about this in [limitations](../limitations.md).
+`"yearly_schedule": "solved_each_year"` in the `financial` block makes `pv-bess run` solve
+each project year at its reduced capacity; the
+[methodology](../methodology.md#solving-each-project-year) works a case of two years by hand.
+The summary then has the capacity, the cycles and the value of each year.
 
 A second simplification compounds it: **cycling fade accrues at the year-one cycle count in
 every year.** A faded battery in year 12 delivers less energy per cycle, so charging it the
@@ -124,7 +127,7 @@ same number of times causes less wear than the model assumes. The published meth
 notes that this slightly overstates fade late in the project life.
 
 Both simplifications are first-order and both are stated by the software's own
-documentation. When you quote a multi-year result, quote them too. The honest phrasing:
+documentation. When you quote a multi-year result of the default method, quote them too. The honest phrasing:
 *"Capacity fade is applied by scaling a single representative dispatch, not by re-optimising
 each year; the schedule shape is held constant."*
 

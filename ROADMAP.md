@@ -16,7 +16,8 @@
 
 - [x] sensitivity tables for the price level, the size and power of the battery, efficiency, degradation cost, CAPEX, and discount rate;
 - [x] an Excel workbook generated only from published results;
-- [ ] a new solve for each project year as the battery fades;
+- [x] a new solve for each project year as the battery fades, when the scenario asks for it (see `docs/methodology.md`);
+- [ ] a project year that uses the schedule of a year of nearly the same capacity, with the possible change in NPV stated;
 - [ ] full-year fixtures with DST and missing-data policies;
 - [ ] deterministic stress cases and seeded Monte Carlo assumptions;
 - [ ] replacement schedules and explicitly versioned degradation models;

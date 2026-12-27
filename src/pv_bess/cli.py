@@ -29,6 +29,8 @@ from pv_bess.io import (
     write_results,
     write_sensitivity_results,
 )
+from pv_bess.models import SOLVED_EACH_YEAR
+from pv_bess.project_years import solve_project_years
 from pv_bess.provenance import analysis_sha256, package_version, scenario_sha256
 from pv_bess.sensitivity import run_sensitivity
 
@@ -217,7 +219,9 @@ def _run_command(args: argparse.Namespace) -> int:
         # The financial layer's input-only refusals are decidable here, so no
         # command pays for a solve to discover one; validate and run speak the
         # same text because it is the same guard.
-        precondition_errors = financial_precondition_errors(scenario, financial_assumptions)
+        precondition_errors = financial_precondition_errors(
+            scenario, financial_assumptions, each_year_solvable=True
+        )
         if args.command == "validate":
             if precondition_errors:
                 _fail(precondition_errors[0])
@@ -277,12 +281,31 @@ def _run_command(args: argparse.Namespace) -> int:
         if precondition_errors:
             _fail(precondition_errors[0])
         check_results_output(args.output, force=args.force)
+        each_year = financial_assumptions.yearly_schedule == SOLVED_EACH_YEAR
+        if each_year:
+            # Before the first solve, so that the time is known before it is spent.
+            print(
+                f"solves: {financial_assumptions.project_life_years}, one for each project "
+                f"year; each has two phases of at most {args.time_limit:g} s",
+                flush=True,
+            )
         dispatch = optimize_dispatch(
             scenario,
             time_limit_seconds=args.time_limit,
             relative_mip_gap=args.mip_gap,
         )
-        financial = evaluate_financials(dispatch, scenario, financial_assumptions)
+        yearly_dispatches = None
+        if each_year:
+            yearly_dispatches = solve_project_years(
+                dispatch,
+                scenario,
+                financial_assumptions,
+                time_limit_seconds=args.time_limit,
+                relative_mip_gap=args.mip_gap,
+            )
+        financial = evaluate_financials(
+            dispatch, scenario, financial_assumptions, yearly_dispatches=yearly_dispatches
+        )
         summary_path, dispatch_path = write_results(
             args.output, dispatch, financial, force=args.force
         )
