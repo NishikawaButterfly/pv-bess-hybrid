@@ -16,6 +16,29 @@ export function decimal(value, digits = 2) {
   return format(value, { maximumFractionDigits: digits });
 }
 
+// A figure with the decimals given, or with more if it would lose its first three digits.
+export function figure(value, digits) {
+  return format(value, {
+    maximumFractionDigits: digits,
+    maximumSignificantDigits: 3,
+    roundingPriority: "morePrecision",
+  });
+}
+
+export function plural(count, noun) {
+  return `${decimal(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+export function duration(hours) {
+  if (hours >= 24) {
+    return plural(Math.round((hours / 24) * 10) / 10, "day");
+  }
+  if (hours >= 1) {
+    return `${decimal(hours)} h`;
+  }
+  return hours * 60 >= 1 ? `${decimal(hours * 60)} min` : `${decimal(hours * 3_600)} s`;
+}
+
 // 1,250,000 as 1.25M, for the labels of an axis.
 export function compact(value) {
   return format(value, { maximumFractionDigits: 2, notation: "compact" });

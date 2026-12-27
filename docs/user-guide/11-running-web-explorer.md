@@ -110,7 +110,9 @@ chart and in its table, and the page says so:
 > Each step is an average over 2 hours. The light bands reach from the lowest to the highest
 > value in it. A shorter view shows every interval.
 
-Read a peak or a limit from a view without that sentence, or from `dispatch.csv`.
+Read a peak or a limit from a view without that sentence, or from `dispatch.csv`. The steps
+follow the clock of the file: on the day on which it goes back, the step that holds the
+repeated hour is an hour longer.
 
 ## The cash flow
 
@@ -127,7 +129,8 @@ remembers that choice, and it is the only thing that the page stores.
 
 **Print** makes a report of the run without the form: the header with both hashes in full, the
 warnings, the figures, the charts over the period that you have on the screen, the tables that
-are open, the limitations, and the inputs. Your browser can save it as a PDF.
+are open, the limitations, and the inputs. The charts are drawn again for the width of the
+paper, and the tables keep the rows that you see. Your browser can save it as a PDF.
 
 ## Client-side limits
 
@@ -147,6 +150,8 @@ The page never shows figures that could pass for those of another run:
   > exactly: timestamp,pv_power_kw,market_price_eur_per_mwh
 
   and the place of the result says **No result**.
+- A file is read when you run it. If it changed on your disk after you chose it, the run fails
+  and names it, and you choose it again.
 - Choosing another file after a run keeps the result, under a notice that names the files it
   was run with:
 

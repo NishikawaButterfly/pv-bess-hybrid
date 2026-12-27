@@ -2,7 +2,7 @@
 // limits. A part that the answer of an earlier server lacks is left out.
 
 import { byId, create, setQuantity } from "./dom.js";
-import { decimal, exact, percent } from "./format.js";
+import { decimal, duration, exact, figure, percent, plural } from "./format.js";
 import { momentText } from "./series.js";
 
 const PROOF = Object.freeze({
@@ -125,10 +125,7 @@ function zoneText(name, offsets) {
 
 function lengthText(series) {
   const { count, hours } = series;
-  const interval = hours < 1 ? `${decimal(hours * 60)} min` : `${decimal(hours)} h`;
-  const days = (count * hours) / 24;
-  const total = days === 1 ? "1 day" : `${decimal(days, 1)} days`;
-  return `${decimal(count)} ${count === 1 ? "interval" : "intervals"} of ${interval}, ${total}`;
+  return `${plural(count, "interval")} of ${duration(hours)}, ${duration(count * hours)}`;
 }
 
 function proofText(phase) {
@@ -136,9 +133,12 @@ function proofText(phase) {
   if (!Object.hasOwn(PROOF, status)) {
     return "";
   }
-  return status === "feasible" && Number.isFinite(gap)
-    ? `${PROOF[status]}, gap ${percent(gap)}`
-    : PROOF[status];
+  if (status !== "feasible" || !Number.isFinite(gap)) {
+    return PROOF[status];
+  }
+  // A gap that rounds to zero would read as a proof.
+  const shown = gap > 0 && gap < 0.0001 ? "below 0.01%" : percent(gap);
+  return `${PROOF[status]}, gap ${shown}`;
 }
 
 // A hash is all there, and the screen shows its first characters.
@@ -237,7 +237,9 @@ function irrNote(irr, flows) {
   const signs = flows.filter((flow) => flow !== 0).map(Math.sign);
   const changes = signs.filter((sign, index) => index > 0 && sign !== signs[index - 1]).length;
   if (changes === 0) {
-    return "The cash flow never turns positive";
+    return signs.includes(1)
+      ? "The cash flow is never negative, so that no rate makes the NPV zero"
+      : "The cash flow never turns positive";
   }
   return changes === 1
     ? "No rate from -95% to 1,000% makes the NPV zero"
@@ -245,13 +247,18 @@ function irrNote(irr, flows) {
 }
 
 function paybackNote(simple, discounted, years) {
-  const flows = `${years} years of cash flow do not recover the capex`;
-  if (!Number.isFinite(simple)) {
-    return `The ${flows}`;
+  if (Number.isFinite(simple) && Number.isFinite(discounted)) {
+    return "Until the cash flow has recovered the capex";
   }
-  return Number.isFinite(discounted)
-    ? "Until the cash flow has recovered the capex"
-    : `Discounted, the ${flows}`;
+  const flows =
+    years === 1
+      ? "year of cash flow does not recover the capex"
+      : `${years} years of cash flow do not recover the capex`;
+  if (Number.isFinite(simple)) {
+    return `Discounted, the ${flows}`;
+  }
+  // A negative discount rate can bring the discounted one alone.
+  return Number.isFinite(discounted) ? `Not discounted, the ${flows}` : `The ${flows}`;
 }
 
 function showFigures(payload) {
@@ -262,9 +269,9 @@ function showFigures(payload) {
   const years = flows.length - 1;
 
   const npv = financial.npv_eur;
-  setFigure("metric-npv", npv, (element) => setQuantity(element, decimal(npv, 0), "EUR"));
+  setFigure("metric-npv", npv, (element) => setQuantity(element, figure(npv, 0), "EUR"));
   byId("note-npv").textContent = Number.isFinite(rate)
-    ? `Over ${years} years at a discount rate of ${percent(rate)}, unlevered and before tax`
+    ? `Over ${plural(years, "year")} at a discount rate of ${percent(rate)}, unlevered and before tax`
     : "Unlevered and before tax";
 
   const irr = financial.irr_fraction;
@@ -290,7 +297,7 @@ function showFigures(payload) {
 
   const added = dispatch.incremental_operating_value_eur;
   setFigure("metric-added-value", added, (element) =>
-    setQuantity(element, decimal(added, 0), "EUR"),
+    setQuantity(element, figure(added, 0), "EUR"),
   );
 
   const reduction = dispatch.curtailment_reduction_fraction;
@@ -299,7 +306,7 @@ function showFigures(payload) {
   const { baseline_curtailed_energy_mwh: before, curtailed_energy_mwh: after } = dispatch;
   byId("note-curtailment").textContent =
     Number.isFinite(reduction) && Number.isFinite(before) && Number.isFinite(after)
-      ? `${decimal(before, 1)} MWh without the battery, ${decimal(after, 1)} MWh with it`
+      ? `${figure(before, 1)} MWh without the battery, ${figure(after, 1)} MWh with it`
       : "Without the battery the plant curtails nothing";
 
   const cycles = dispatch.equivalent_full_cycles;

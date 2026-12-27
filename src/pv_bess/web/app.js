@@ -41,7 +41,7 @@ const SYMBOLS = Object.freeze({
 });
 
 // `payload` is the answer that the page shows, and `files` are those that it comes from.
-const state = { busy: false, payload: null, files: [] };
+const state = { busy: false, failed: false, payload: null, files: [], shown: [null, null] };
 
 function setStatus(kind, title, detail) {
   byId("status-panel").dataset.kind = kind;
@@ -56,6 +56,7 @@ const selectedFiles = () => PICKERS.map(({ input }) => input.files[0] ?? null);
 
 function showPickers() {
   const files = selectedFiles();
+  state.shown = files;
   PICKERS.forEach(({ name, input, help, limit }, number) => {
     const file = files[number];
     const large = file !== null && file.size > limit;
@@ -104,6 +105,18 @@ function selectionChanged() {
   showPickers();
   describeSelection();
   byId("other-files-notice").hidden = state.payload === null;
+  if (state.failed) {
+    state.failed = false;
+    showNoResult("No result yet", "Run the dispatch with the files that are chosen.");
+  }
+}
+
+// A browser reports no change when the same file is chosen again, though it then holds the file
+// as it is now. It can also bring files back with the page.
+function checkSelection() {
+  if (selectedFiles().some((file, number) => file !== state.shown[number])) {
+    selectionChanged();
+  }
 }
 
 function setFile(input, file) {
@@ -118,18 +131,22 @@ function takeDrop(event) {
   const over = event.target.closest?.(".picker");
   const files = [...event.dataTransfer.files];
   const single = files.length === 1 && over;
-  let taken = 0;
+  const taken = [];
   for (const { input, ending } of PICKERS) {
     const file = single
       ? over.contains(input) && files[0]
       : files.find(({ name }) => name.toLowerCase().endsWith(ending));
     if (file) {
       setFile(input, file);
-      taken += 1;
+      taken.push(file);
     }
   }
-  if (taken > 0) {
+  if (taken.length > 0) {
     selectionChanged();
+  }
+  const left = files.filter((file) => !taken.includes(file)).map(({ name }) => name);
+  if (left.length > 0) {
+    setStatus("error", "Not taken", `${left.join(", ")}. A run has one JSON and one CSV file.`);
   }
 }
 
@@ -180,7 +197,17 @@ function failureTitle(status) {
   return `The dispatch API answered with status ${status}`;
 }
 
-async function postDispatch([scenario, timeSeries]) {
+async function isReadable(file) {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function postDispatch(files) {
+  const [scenario, timeSeries] = files;
   const body = new FormData();
   body.append("scenario", scenario, scenario.name);
   body.append("time_series", timeSeries, timeSeries.name);
@@ -195,12 +222,11 @@ async function postDispatch([scenario, timeSeries]) {
       signal: controller.signal,
     });
     const contentType = response.headers.get("content-type") || "";
-    const payload = contentType.includes("application/json")
-      ? await response.json()
-      : await response.text();
+    // An answer that is not JSON is the page of a server on the way, and says nothing of the run.
+    const payload = contentType.includes("application/json") ? await response.json() : null;
     if (!response.ok) {
-      const detail = isRecord(payload) ? payload.detail : payload;
-      throw new Error(`${failureTitle(response.status)}. ${summarizeDetail(detail)}`);
+      const detail = isRecord(payload) ? summarizeDetail(payload.detail) : "";
+      throw new Error(`${failureTitle(response.status)}. ${detail}`.trim());
     }
     if (!isRecord(payload)) {
       throw new Error("The dispatch response was not a JSON object.");
@@ -209,6 +235,11 @@ async function postDispatch([scenario, timeSeries]) {
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new Error("The dispatch request timed out after 180 seconds.");
+    }
+    for (const file of files) {
+      if (!(await isReadable(file))) {
+        throw new Error(`${file.name} changed after you chose it. Choose it again.`);
+      }
     }
     throw error;
   } finally {
@@ -285,8 +316,10 @@ async function runDispatch() {
   const showSeconds = () => {
     byId("elapsed").textContent = `${decimal(seconds(), 0)} s`;
   };
+  state.failed = false;
   // The figures of an earlier run would pass for those of this one if it is slow or fails.
   showNoResult("Waiting for the result", "The figures and the charts appear here.", true);
+  const pressed = document.activeElement;
   setBusy(true);
   setStatus(
     "loading",
@@ -316,9 +349,14 @@ async function runDispatch() {
       error instanceof Error ? error.message : "The dispatch request failed.",
     );
     showNoResult("No result", "The last run failed. The message below the inputs says why.");
+    state.failed = true;
   } finally {
     window.clearInterval(clock);
     setBusy(false);
+    // A button that is disabled loses the focus.
+    if (document.activeElement === document.body) {
+      pressed.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -395,7 +433,9 @@ byId("dispatch-form").addEventListener("submit", (event) => {
 byId("sample-button").addEventListener("click", runSample);
 for (const { input } of PICKERS) {
   input.addEventListener("change", selectionChanged);
+  input.addEventListener("cancel", checkSelection);
 }
+window.addEventListener("pageshow", checkSelection);
 
 function markPicker(over) {
   for (const { input } of PICKERS) {

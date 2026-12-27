@@ -3,7 +3,7 @@
 
 import { drawCashFlow, drawDispatch } from "./charts.js";
 import { byId, fillTable, setQuantity } from "./dom.js";
-import { decimal, percent } from "./format.js";
+import { decimal, figure, percent } from "./format.js";
 import {
   cutView,
   extentOf,
@@ -66,11 +66,13 @@ function rangeOf(columns) {
   return {
     price: extentOf(columns.priceLow ?? columns.price, columns.priceHigh ?? columns.price),
     power: extentOf(above, below, pvPower),
-    charge: extentOf(columns.socStart, columns.socEnd),
+    delivered: extentOf(above),
+    charge: extentOf(columns.socLow ?? columns.socStart, columns.socHigh ?? columns.socEnd),
   };
 }
 
-function drawView(width = CHARTS.price.clientWidth) {
+// The tables follow the width of the screen, and keep their rows on paper.
+function drawView(width = CHARTS.price.clientWidth, tables = true) {
   const { series, kind, number, limits, range } = dispatch;
   const view = cutView(series, kind, number, Math.max(width - AXIS_ROOM, 100));
   // The scale is that of the whole series, so that two weeks can be compared. An average hides
@@ -95,8 +97,8 @@ function drawView(width = CHARTS.price.clientWidth) {
     part.hidden = (part.dataset.view === "averages") !== averaged;
   }
   describeCharts();
-  for (const name of Object.keys(CHARTS)) {
-    showTable(name);
+  if (tables) {
+    Object.keys(CHARTS).forEach(showTable);
   }
 
   intervalInput.max = String(view.count - 1);
@@ -108,15 +110,15 @@ function describeCharts() {
   const { series, view } = dispatch;
   const steps = view.average === null ? "every interval" : `averages over ${view.average}`;
   const when = `${viewText(series, view)}, ${steps}`;
-  const { price, power, charge } = rangeOf(view);
+  const { price, power, delivered, charge } = rangeOf(view);
   const words = {
     price: `Market price, ${when}: from ${decimal(price.low)} to ${decimal(price.high)} EUR/MWh.`,
     power:
-      `Power, ${when}: up to ${decimal(power.high, 0)} kW above zero, to the grid or curtailed, ` +
-      `and up to ${decimal(-power.low, 0)} kW below zero, into the battery.`,
+      `Power, ${when}: up to ${figure(delivered.high, 0)} kW above zero, to the grid or ` +
+      `curtailed, and up to ${figure(-power.low, 0)} kW below zero, into the battery.`,
     charge:
-      `State of charge, ${when}: from ${decimal(charge.low, 0)} to ` +
-      `${decimal(charge.high, 0)} kWh.`,
+      `State of charge, ${when}: from ${figure(charge.low, 0)} to ` +
+      `${figure(charge.high, 0)} kWh.`,
   };
   for (const [name, svg] of Object.entries(CHARTS)) {
     svg.setAttribute("aria-label", words[name]);
@@ -125,11 +127,11 @@ function describeCharts() {
 
 function showStep(step) {
   const { series, view, plot, limits } = dispatch;
-  const show = (name, value, unit, digits) =>
-    setQuantity(byId(`value-${name}`), decimal(value, digits), unit);
+  const show = (name, value, unit, digits = 2) =>
+    setQuantity(byId(`value-${name}`), figure(value, digits), unit);
   const showCharge = (name, value) => {
     const share = limits.capacity === null ? "" : `, ${percent(value / limits.capacity, 0)}`;
-    setQuantity(byId(`value-${name}`), decimal(value, 0), `kWh${share}`);
+    setQuantity(byId(`value-${name}`), figure(value, 0), `kWh${share}`);
   };
   const exported = view.pvExport[step] + view.batteryExport[step];
   const charged = view.pvCharge[step] + view.gridCharge[step];
@@ -381,7 +383,7 @@ sizes.observe(byId("results"));
 
 function drawAll(width) {
   if (dispatch !== null) {
-    drawView(width);
+    drawView(width, false);
   }
   if (cash !== null) {
     drawYears(width);

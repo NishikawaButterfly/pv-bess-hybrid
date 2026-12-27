@@ -1,7 +1,7 @@
 // The charts, drawn as SVG at the size that they have on the page, so that a text is as large on
 // a phone as on a wide screen. A chart is drawn from numbers alone and holds no text of a file.
 
-import { compact, decimal } from "./format.js";
+import { compact, decimal, figure } from "./format.js";
 import { timeTicks } from "./series.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -196,7 +196,7 @@ function drawCursor(plot, edge, dots = []) {
 }
 
 const PRICE = Object.freeze({ height: 112, top: 8, bottom: 8 });
-const POWER = Object.freeze({ height: 216, top: 8, bottom: 8 });
+const POWER = Object.freeze({ height: 228, top: 20, bottom: 8 });
 const CHARGE = Object.freeze({ height: 192, top: 20, bottom: 44 });
 
 // Two marks are hatched, one way each, and need no color to be told apart.
@@ -263,7 +263,7 @@ export function drawDispatch(charts, series, view, { width, range, limits }) {
   );
   drawZero(power);
   if (view.average === null && limits.exported !== null && limits.exported <= axes.power.high) {
-    drawLimit(power, limits.exported, `Export limit ${decimal(limits.exported)} kW`);
+    drawLimit(power, limits.exported, `Export limit ${figure(limits.exported, 2)} kW`);
   }
 
   const charge = framed(charts.charge, { ...CHARGE, width, gutter, axis: axes.charge });
@@ -294,12 +294,12 @@ export function drawDispatch(charts, series, view, { width, range, limits }) {
   }
   drawZero(charge);
   if (limits.highest !== null) {
-    drawLimit(charge, limits.highest, `Maximum ${decimal(limits.highest, 0)} kWh`);
+    drawLimit(charge, limits.highest, `Maximum ${figure(limits.highest, 0)} kWh`);
   }
   if (limits.lowest !== null) {
     // Below the line, where the curve never is, unless there is no room for it.
     const below = charge.bottom - charge.y(limits.lowest) >= 18;
-    drawLimit(charge, limits.lowest, `Minimum ${decimal(limits.lowest, 0)} kWh`, below);
+    drawLimit(charge, limits.lowest, `Minimum ${figure(limits.lowest, 0)} kWh`, below);
   }
 
   const cursors = [
