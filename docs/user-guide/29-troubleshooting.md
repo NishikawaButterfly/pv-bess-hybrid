@@ -38,6 +38,7 @@ noted.
 | `scenario must be a JSON object` | Top level is an array or scalar | Wrap in an object |
 | `energy_capacity_kwh must be a JSON number` | Number quoted as a string | Remove the quotes |
 | `project_life_years must be a JSON integer` | `15.0` instead of `15` | Use an integer literal |
+| `yearly_schedule must be 'first_year_scaled' or 'solved_each_year'` | Another word in `yearly_schedule` | Use one of the two, or remove the key |
 | `source must be a non-blank string` | Empty provenance field | Fill it in |
 | `name must not contain control characters or halves of surrogate pairs` | A line break or a tab (`\n`, `\t`), or an escape such as `\ud800` alone | Remove it |
 | `the current model supports EUR market and financial inputs only` | Non-EUR currency | Convert everything to EUR |
@@ -75,6 +76,8 @@ noted.
 | `no schedule ends at terminal_soc_fraction = X: it needs N kWh more in the battery than at the start, and ... at most` | — | Only from `optimize_dispatch` in Python: the battery cannot reach its terminal SOC | Change the value that the message names, or lengthen the horizon |
 | `dispatch optimization failed with status 1: Time limit reached. (HiGHS Status 13: ...)` | 422 | The economic phase ran out of time before it found any schedule | Shorten the horizon; raise `--time-limit`; loosen `--mip-gap` |
 | `financial evaluation requires terminal SOC to equal initial SOC; inventory valuation is not implemented` | 422 | Terminal differs from initial — refused before any solve, and by `validate` | Set them equal, or omit `terminal_soc_fraction` |
+| `yearly_schedule 'solved_each_year' needs calendar_fade_fraction_per_year or cycling_fade_fraction_per_efc above zero; without fade every project year has the schedule of the first` | 422 | The scenario asks for a solve of each project year, and its battery has no fade — refused before any solve, and by `validate` | Give the battery its fade, or remove `yearly_schedule` |
+| `yearly_schedule 'solved_each_year' needs the schedule of every project year; the run command solves them, and the sensitivity command and the web service do not` | 422 | The sensitivity command or the web service received a scenario that asks for a solve of each project year | Use `pv-bess run`; see [chapter 20](20-degradation-multi-year.md#the-limitation-you-must-state) |
 | `the fade parameters drive the year-N capacity fraction to X, below the validated minimum_capacity_fraction of Y; reduce the fade parameters or shorten project_life_years` | 422 | Fade crosses the floor — pre-solve whenever calendar fade alone breaches it, post-solve when the breach needs the cycling contribution | Do exactly what the message says. If it begins with `calendar fade alone drives`, the year is the latest one, so leave some margin |
 | `warning: the economic phase stopped at its time limit before it proved this schedule the best: ...` | 200 | A schedule was found, but not a proof | Raise `--time-limit`, or quote the gap with the figures |
 | `warning: the refinement phase ...` | 200 | The second solve ran out of time, or gave no usable schedule | The operating value stands; see [chapter 24](24-solver-status.md#a-phase-that-stops-early) before quoting cycles or LCOS |

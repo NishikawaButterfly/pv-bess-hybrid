@@ -121,10 +121,11 @@ each project year at its reduced capacity; the
 [methodology](../methodology.md#solving-each-project-year) works a case of two years by hand.
 The summary then has the capacity, the cycles and the value of each year.
 
-A second simplification compounds it: **cycling fade accrues at the year-one cycle count in
-every year.** A faded battery in year 12 delivers less energy per cycle, so charging it the
+A second simplification of the default method compounds it: **cycling fade accrues at the
+year-one cycle count in every year.** A faded battery in year 12 delivers less energy per cycle, so charging it the
 same number of times causes less wear than the model assumes. The published methodology
-notes that this slightly overstates fade late in the project life.
+notes that this slightly overstates fade late in the project life. With
+`solved_each_year` the fade of a year counts the cycles of the schedules of the years before it.
 
 Both simplifications are first-order and both are stated by the software's own
 documentation. When you quote a multi-year result of the default method, quote them too. The honest phrasing:
