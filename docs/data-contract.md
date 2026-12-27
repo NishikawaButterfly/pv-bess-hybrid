@@ -70,7 +70,7 @@ Warnings are generated once, by the calculation that they are about, and carried
 | HTTP API | `financial_summary.warnings` of the `/api/v1/dispatch` response |
 | `pv-bess sensitivity` | `warning:` lines on stdout (the base case's, plus variant-labelled lines for warnings a scanned value introduced), `warnings` beside the table in `sensitivity.json`, and `warnings` on every row of both table files |
 | `export-xlsx` | A `Warnings` section on the Summary sheet, present only when non-empty |
-| Web page | A `Warnings` panel above the metric cards, present only when non-empty |
+| Web page | A `Warnings` panel above the figures, present only when non-empty |
 
 A warning never changes a calculated value, never changes either provenance hash, and never fails a run. The current list is:
 

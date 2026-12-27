@@ -10,7 +10,8 @@ result as charts. Nothing you upload is stored, but it is a public
 demonstration: do not send it [the data of a real project](SECURITY.md#the-live-explorer).
 There is also a
 [short demo video](https://github.com/NishikawaButterfly/pv-bess-hybrid/releases/download/v0.1.0/pvbess-demo.mp4)
-of the sample scenario going in and the charts coming out.
+of version 0.1.0, with the sample scenario going in and the charts coming out.
+The page has changed since.
 
 The scope is dispatch plus unlevered, pre-tax investment math. Results are scenario calculations, not forecasts, grid-code studies, equipment certifications, or investment advice.
 
@@ -133,7 +134,7 @@ curl -F scenario=@sample-data/scenario.json \
   http://127.0.0.1:8000/api/v1/dispatch
 ```
 
-The server also bundles a small results page at its root: open `http://127.0.0.1:8000/`, upload the two files, and it renders the financial summary next to hand-drawn SVG charts of PV production, prices, battery flows, state of charge, grid exchange, and curtailment. The page is plain HTML, CSS, and JavaScript from `src/pv_bess/web/` with no frontend dependencies, and it reads the per-interval series that the API returns under `dispatch_intervals`.
+The server also has a page at its root: open `http://127.0.0.1:8000/`, choose the two files or use the sample day, and it shows the financial figures, the price, the power flows and the state of charge of each interval on the dates of the file, and the cash flow of each year. [Chapter 11](docs/user-guide/11-running-web-explorer.md) of the user guide describes it. The page is plain HTML, CSS, and JavaScript from `src/pv_bess/web/` with no frontend dependencies, and it reads the per-interval series that the API returns under `dispatch_intervals`.
 
 ## Tests
 

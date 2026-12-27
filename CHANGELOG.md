@@ -20,6 +20,16 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 - the version of NumPy, and the name and version of the BLAS that it was built with, in `summary.json`, `sensitivity.json`, the answer of the API, and the Excel workbook. A new wheel of NumPy can bring another BLAS, and nothing in a result said which one it came from.
 
+- the sample day on the web page. One button puts its two files into the form and runs them; a visitor had to get them from the repository first. The package has its own copy of them.
+
+- the inputs that a run used, and its cash flow by year, on the web page. The cash flow comes with its running total, the discounted one, and the years of payback. The answer of the API had both, and the page did not show them.
+
+- views of a day, a week, or a month on the web page, for a series that is longer. Where a view has more intervals than a chart has room for, the page shows averages and says so.
+
+- a dark theme for the web page, which follows the system or the choice of the reader.
+
+- a button that prints the run on the web page. The printed page has the inputs of the run and its two hashes in full; it had neither.
+
 ### Changed
 
 - `dispatch.csv` has one column more, `import_fee_eur`, before `degradation_cost_eur`. `pv-bess compare` and `pv-bess export-xlsx` still read the runs of 0.2.0, with a fee of zero.
@@ -27,6 +37,14 @@ All notable changes are documented here. The format follows Keep a Changelog and
 - the figures of a result have six decimals in the files and in the answer of the API, and a zero has no minus sign. They had all the digits that the arithmetic left, such as `4000.0000000000055`, and another computer could have others. The inputs that the files repeat keep every digit.
 
 - `optimize_dispatch` refuses a terminal SOC that no schedule can reach without a solve, and says how much energy it needs and which limit is in the way. Every such scenario had the same message from the solver. When the solver itself fails on inputs of extreme sizes, the message says that the scenario has a schedule.
+
+- the web page draws the dispatch as three charts over one time axis: the price, the power to the grid and into the battery, and the state of charge with its limits. The axis has the dates of the file, and the values of one interval follow the pointer or the arrow keys. Two of the earlier charts had two vertical axes, and their time was in hours from the start of the series.
+
+- the form of the web page stays beside the result on a wide screen, the NPV is larger than the other figures, and a figure that does not exist says why.
+
+- the web page needs Chrome or Edge 123, Firefox 121, Safari 17.5, or a later version.
+
+- a browser asks the server again for each file of the page, so that a new version of the page does not run with scripts of the last one.
 
 ### Fixed
 
@@ -38,6 +56,8 @@ All notable changes are documented here. The format follows Keep a Changelog and
 - a command that cannot write its results says so in one `error:` line that names the file, for example because it is open in another program. It ended in the traceback of Python. On Windows the message says when the path is too long. The earlier results stay as they were.
 
 - replacing earlier results with `--force` left hidden copies of them in the output directory where a file was read-only, or where the path was the longest that Windows takes. They are removed. If one cannot be, a `warning:` line names it.
+
+- the tables of the web page stopped at 1,000 rows and did not say so. Each has all the rows of the period that its chart shows.
 
 ## [0.2.0] - 2026-12-26
 

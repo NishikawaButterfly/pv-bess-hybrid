@@ -410,8 +410,23 @@ class WebDirectoryOverrideTests(unittest.TestCase):
             resolved = api_module._resolve_web_directory()
         self.assertEqual(resolved, Path(api_module.__file__).resolve().parent / "web")
         self.assertEqual(
-            {path.name for path in resolved.iterdir()},
-            {"app.js", "favicon.svg", "index.html", "styles.css"},
+            {path.relative_to(resolved).as_posix() for path in resolved.rglob("*.*")},
+            {
+                "app.js",
+                "charts.js",
+                "dom.js",
+                "downloads.js",
+                "favicon.svg",
+                "format.js",
+                "index.html",
+                "panels.js",
+                "result.js",
+                "sample/hourly.csv",
+                "sample/scenario.json",
+                "series.js",
+                "styles.css",
+                "theme.js",
+            },
         )
 
 
@@ -433,6 +448,7 @@ class WebPageTests(unittest.TestCase):
     def test_static_assets_are_served_with_usable_types(self) -> None:
         for path, expected_type, marker in (
             ("/app.js", "javascript", "/api/v1/dispatch"),
+            ("/theme.js", "javascript", "localStorage"),
             ("/styles.css", "text/css", ".chart-svg"),
             ("/favicon.svg", "image/svg+xml", "<svg"),
         ):
@@ -441,6 +457,24 @@ class WebPageTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(expected_type, response.headers["content-type"])
                 self.assertIn(marker, response.text)
+
+    def test_the_sample_of_the_page_is_that_of_the_repository(self) -> None:
+        sample_data = Path(__file__).resolve().parents[1] / "sample-data"
+        for name in ("scenario.json", "hourly.csv"):
+            with self.subTest(name):
+                response = self.client.get(f"/sample/{name}")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content, (sample_data / name).read_bytes())
+
+    def test_a_browser_does_not_mix_two_versions_of_the_page(self) -> None:
+        # Each file is asked for again, and one that is the same costs an empty answer.
+        for path in ("/", "/app.js", "/styles.css"):
+            with self.subTest(path):
+                first = self.client.get(path)
+                self.assertEqual(first.headers.get("cache-control"), "no-cache")
+                again = self.client.get(path, headers={"If-None-Match": first.headers["etag"]})
+                self.assertEqual((again.status_code, again.content), (304, b""))
+                self.assertEqual(again.headers.get("cache-control"), "no-cache")
 
     def test_static_mount_does_not_shadow_health_or_the_api(self) -> None:
         health = self.client.get("/health")

@@ -117,9 +117,10 @@ noted.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "No result" where the figures of an earlier run were | The last run failed, and a run takes the earlier result off the page when it starts | Read the reason in the status panel, correct the file, and run again |
-| "The files selected above have changed since this run." | Another file was chosen after the run | Run the dispatch again for the figures of the new selection |
+| "The selected files have changed since this run." | Another file was chosen after the run | Run the dispatch again for the figures of the new selection |
 | `The dispatch request timed out after 180 seconds.` | Client-side timeout | Use the CLI for long scenarios; the solve continues server-side |
-| Table stops at 1,000 rows | Deliberate truncation | Use `dispatch.csv` |
+| "Each step is an average" above the charts | The view has more intervals than a chart has room for | Choose a shorter view, or use `dispatch.csv` |
+| The page has no colors, or its buttons do nothing | The browser is older than [the page needs](11-running-web-explorer.md) | Update the browser, or use the CLI |
 | A downloaded file is called `summary (1).json` | The browser found a file of that name | Give each run a folder of its own, and the files their names back |
 
 ## When nothing above fits
