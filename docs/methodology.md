@@ -128,7 +128,7 @@ fade per year = calendar fade + cycling fade * annual EFC
 capacity fraction(n) = 1 - fade per year * (n - 1)
 ```
 
-Year 1 always runs at full capacity, and cycling fade accrues at the year-one annualized cycle count in every year — a first-order simplification that slightly overstates fade late in the project life. The dispatch is not re-solved per year: each year reuses the representative schedule and scales its incremental operating benefit, its variable cost, and its discharged energy by the same capacity fraction, so the NPV cash flows and both sides of the LCOS ratio follow one trajectory ([limitations.md](limitations.md) says what that leaves out). If any project year's fraction would fall below the validated `minimum_capacity_fraction`, the evaluation stops with an error instead of silently flooring.
+Year 1 always runs at full capacity, and cycling fade accrues at the year-one annualized cycle count in every year — a first-order simplification that slightly overstates fade late in the project life. Unless the scenario asks for it ([Solving each project year](#solving-each-project-year)), the dispatch is not re-solved per year: each year reuses the representative schedule and scales its incremental operating benefit, its variable cost, and its discharged energy by the same capacity fraction, so the NPV cash flows and both sides of the LCOS ratio follow one trajectory ([limitations.md](limitations.md) says what that leaves out). If any project year's fraction would fall below the validated `minimum_capacity_fraction`, the evaluation stops with an error instead of silently flooring.
 
 ### Worked example
 
@@ -147,6 +147,53 @@ fade per year = 0.02 + 0.004 * 5 = 0.04
 | 4 | 0.88 | 871.20 | 8.80 |
 
 NPV is `-1,000 + (990.00 + 950.40 + 910.80 + 871.20) = EUR 2,722.40`. The representative-period battery cost is only the EUR 1 degradation reserve (the charged PV would otherwise have been curtailed, so no export revenue is foregone), giving an annualized variable cost of EUR 10 before fade. With the capacity fractions summing to 3.76, LCOS is `(1,000 + 10 * 3.76) / (10 * 3.76) = 1,037.60 / 37.60 = EUR 27.5957/MWh`. `tests/test_finance.py` asserts this table.
+
+### Solving each project year
+
+`"yearly_schedule": "solved_each_year"` in the `financial` block solves each project year at the capacity of that year. The default, `"first_year_scaled"`, is the method above. The scenario must have fade.
+
+Year 1 has the nominal capacity. Each later year starts with what the years before it left:
+
+```text
+annual EFC(n) = EFC of the schedule of year n * annualization factor
+capacity fraction(n) = 1 - calendar fade * (n - 1) - cycling fade * (annual EFC(1) + ... + annual EFC(n - 1))
+```
+
+This is the fade rule above with the cycles of each year in place of those of year 1. Without cycling fade the capacities are those of the method above, so a battery that ends at `minimum_capacity_fraction` is accepted by both.
+
+The problem of a faded year differs from that of year 1 in the stored energy alone. The SOC window, the initial SOC and the terminal SOC are their fractions of the capacity of the year. The power limits, the efficiencies, the PV and the prices are those of the horizon.
+
+A cycle of a faded battery is counted against the nominal capacity, `energy_capacity_kwh`. That is the definition of equivalent full cycles above, and the one that `max_equivalent_full_cycles_per_year` has. So the limit allows each year the same DC energy, and the cycling fade of a year follows the DC energy that its schedule discharges.
+
+The cash flow of a year uses the incremental operating value of its own schedule, and LCOS uses its variable cost and its discharged energy. The benefit haircut, fixed OPEX and the discounting are those of the method above.
+
+The run makes one solve for each project year, and prints that number and the time limit of a phase before the first solve. A year whose capacity is below `minimum_capacity_fraction` stops the run before it is solved, and so does a year that gives no schedule. A year that the solver did not prove optimal has its status in `capacity_fade.years` and a warning. The warning of a year after the first starts with `project year n:`; that of year 1 has no such start.
+
+#### Worked example of two years
+
+A 2,500 kWh battery with an SOC window from 0.1 to 0.9 holds 2,000 kWh. It starts and ends at 0.1, charges and discharges at up to 1,000 kW, and has unit efficiencies and no degradation reserve. The grid limit is 1,000 kW. The horizon has four hours: 2,000 kW of PV at EUR 20/MWh in the first two, then no PV at EUR 100/MWh and at EUR 50/MWh. Take `annualization_factor = 10`, `calendar_fade_fraction_per_year = 0.02`, `cycling_fade_fraction_per_efc = 0.01`, CAPEX EUR 1,000, zero OPEX, a 2-year life, and a discount rate of zero.
+
+In year 1 the battery stores 1,000 kWh of curtailed PV in each of the first two hours. It sells 1,000 kWh at EUR 100/MWh and 1,000 kWh at EUR 50/MWh:
+
+```text
+value of the horizon = 100 + 50 = EUR 150
+EFC = 2,000 / 2,500 = 0.8
+capacity fraction(2) = 1 - 0.02 - 0.01 * 0.8 * 10 = 0.90
+```
+
+In year 2 the window holds `0.90 * 2,000 = 1,800 kWh`. The battery sells 1,000 kWh at EUR 100/MWh and the 800 kWh that are left at EUR 50/MWh:
+
+```text
+value of the horizon = 100 + 40 = EUR 140
+EFC = 1,800 / 2,500 = 0.72
+```
+
+| Year | Capacity fraction | EFC in the year | Benefit, solved (EUR) | Benefit, scaled (EUR) | Discharged energy (MWh) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1.00 | 8.0 | 1,500.00 | 1,500.00 | 20.00 |
+| 2 | 0.90 | 7.2 | 1,400.00 | 1,350.00 | 18.00 |
+
+NPV is `-1,000 + 1,500 + 1,400 = EUR 1,900.00`; the scaled first year gives `-1,000 + 1,500 + 1,350 = EUR 1,850.00`. The battery gives up its cheapest hour first, so 10% less capacity costs it 6.7% of its value. The battery has no variable cost here, so LCOS is `1,000 / (20 + 18) = EUR 26.3158/MWh`. A third year would start at `1 - 0.02 * 2 - 0.01 * (8.0 + 7.2) = 0.808`; the cycles of year 1 would give 0.80. `tests/test_project_years.py` asserts these figures.
 
 ## Solver evidence
 

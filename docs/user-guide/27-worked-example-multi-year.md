@@ -150,8 +150,9 @@ faded battery moves less energy per cycle, so charging it 272 times in year 12 c
 wear than the model assumes. The repository's own methodology notes that this slightly
 overstates fade late in the project life.
 
-Both are first-order simplifications the software documents. Re-solving each project year at
-its reduced capacity is future work.
+Both are first-order simplifications the software documents.
+`"yearly_schedule": "solved_each_year"` makes `pv-bess run` solve each project year at its
+reduced capacity; this example uses the default.
 
 Quote a multi-year result with that sentence attached: *"Capacity fade is applied by
 scaling one representative dispatch, not by re-optimising each project year."*

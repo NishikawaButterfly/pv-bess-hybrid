@@ -63,7 +63,7 @@ which is which matters, because an omitted field is an accepted assumption.
 | `dataset` | `name`, `source`, `license_id`, `timezone_name` | `currency` = `"EUR"`, `synthetic` = `true` |
 | `battery` | `energy_capacity_kwh`, `max_charge_power_kw`, `max_discharge_power_kw` | SOC window 0.10–0.90, initial 0.50, terminal = initial, both efficiencies 0.95, degradation reserve 0, no limit on cycles, all three fade parameters 0 |
 | `grid` | `export_limit_kw` | `import_limit_kw` = 0, `allow_grid_charging` = `false`, no `import_fee_eur_per_mwh` |
-| `financial` | `capex_eur`, `annual_fixed_opex_eur`, `project_life_years`, `discount_rate_fraction` | `annualization_factor` = 1.0, benefit degradation 0, opex escalation 0 |
+| `financial` | `capex_eur`, `annual_fixed_opex_eur`, `project_life_years`, `discount_rate_fraction` | `annualization_factor` = 1.0, benefit degradation 0, opex escalation 0, `yearly_schedule` = `"first_year_scaled"` |
 
 The defaults most likely to catch you out are the **battery efficiencies at 0.95 each** —
 a 90.25% round trip that you may not have intended to assert — and the

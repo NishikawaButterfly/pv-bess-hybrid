@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows Keep a Changelog and
 
 ## [Unreleased]
 
+### Added
+
+- `yearly_schedule` in the financial block. `"solved_each_year"` makes `pv-bess run` solve each project year at the capacity that calendar fade and the cycles of the years before it have left. The fade of a year counts the cycles of its own schedule, and a limit on the cycles of a year allows each year the same energy. The command prints the number of solves before the first one. `capacity_fade` in `summary.json` then says `"yearly_schedule": "solved_each_year"` and has the capacity, the cycles, the value and the solver status of each year. Without the key, the results, the files and the input hashes are those of 0.3.0, so `model_version` stays `dispatch-milp-1.2`. The sensitivity command and the web service refuse a scenario that asks for it.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

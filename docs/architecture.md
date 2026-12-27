@@ -29,6 +29,7 @@ flowchart LR
 | `provenance.py` | canonical scenario serialization and hashing | timestamps of result generation |
 | `dispatch.py` | MILP construction, solve, invariant checks, and operating KPIs | financial assumptions or presentation |
 | `finance.py` | cash flows and investment metrics | dispatch decisions |
+| `project_years.py` | one solve for each project year at the capacity that fade has left it | cash flows or the fade rule |
 | `io.py` | bounded input and failure-safe paired result publication | business formulas |
 | `sensitivity.py` | variants of one scenario, one parameter at a time | another way to calculate a run |
 | `run_files.py` | reading a published run and checking that its two files belong together | writing them |
