@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from importlib import metadata
 from importlib.util import find_spec
 from io import StringIO
 from pathlib import Path
@@ -167,6 +168,22 @@ class ValidateRunnabilityTests(unittest.TestCase):
                 )
             self.assertTrue((run_output / "summary.json").exists())
             self.assertTrue((sensitivity_output / "sensitivity.json").exists())
+
+
+class VersionTests(unittest.TestCase):
+    def version(self) -> str:
+        output = StringIO()
+        with self.assertRaises(SystemExit) as stopped, redirect_stdout(output):
+            main(["--version"])
+        self.assertEqual(stopped.exception.code, 0)
+        return output.getvalue()
+
+    def test_the_command_says_the_version_of_the_package(self) -> None:
+        self.assertEqual(self.version(), f"pv-bess {metadata.version('pv-bess-hybrid')}\n")
+
+    def test_a_checkout_that_is_not_installed_has_no_version(self) -> None:
+        with patch.object(metadata, "version", side_effect=metadata.PackageNotFoundError):
+            self.assertEqual(self.version(), "pv-bess unknown\n")
 
 
 class CommandLineTests(unittest.TestCase):
