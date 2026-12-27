@@ -330,6 +330,18 @@ class InputOutputTests(unittest.TestCase):
                 with self.assertRaisesRegex(ScenarioFileError, message):
                     load_scenario(path)
 
+    def test_a_refused_row_has_the_number_of_its_line(self) -> None:
+        lines = [
+            "timestamp,pv_power_kw,market_price_eur_per_mwh",
+            "",
+            "2026-06-15T00:00:00+00:00,0,45",
+            "",
+            "",
+            "2026-06-15T01:00:00+00:00,none,45",
+        ]
+        with self.assertRaisesRegex(ScenarioFileError, "invalid CSV row 6: .*'none'"):
+            parse_scenario(self.sample.read_bytes(), "\n".join(lines).encode())
+
     def test_invalid_csv_header_and_row_are_rejected(self) -> None:
         cases = (
             ("market_price_eur_per_mwh,pv_power_kw,timestamp\n", "header must be exactly"),
